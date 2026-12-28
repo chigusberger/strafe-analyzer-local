@@ -1,10 +1,9 @@
 #include "hooks.h"
-#include "../Servers.h"
 
 void OnConnectToServer(int ip, int connectionPort, int queryPort)
 {
-	// Legacy server restriction logic intentionally remains disabled for the
-	// local-only fork. The hook is retained to preserve the original ABI point.
+	// Forward game connection notifications unchanged; local analyzer mode
+	// does not apply remote server allowlists.
 	(void)ip;
 	(void)connectionPort;
 	(void)queryPort;
