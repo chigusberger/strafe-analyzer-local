@@ -1,4 +1,4 @@
-name: Build Analyzer and Launcher (Windows x86)
+name: Build Analyzer and Injector (Windows x64)
 
 on:
   push:
@@ -21,17 +21,17 @@ jobs:
       - name: Restore NuGet packages
         shell: pwsh
         run: |
-          msbuild "strafe analyzer.sln" /t:Restore /p:RestorePackagesConfig=true /p:Configuration=Release /p:Platform=x86 /verbosity:minimal
+          msbuild "strafe analyzer.sln" /t:Restore /p:RestorePackagesConfig=true /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
 
-      - name: Build Analyzer DLL (Release Win32)
+      - name: Build Analyzer DLL (Release x64)
         shell: pwsh
         run: |
           msbuild "strafe analyzer.sln" /m /p:Configuration=Release /p:Platform=x86 /verbosity:minimal
 
-      - name: Publish Launcher (self-contained x86)
+      - name: Publish Injector (self-contained x64)
         shell: pwsh
         run: |
-          dotnet publish "Launcher/StrafeAnalyzer.Launcher.csproj" --configuration Release --runtime win-x86 --self-contained true -p:PublishSingleFile=true -o "publish/StrafeAnalyzerLocal"
+          dotnet publish "Launcher/StrafeAnalyzer.Launcher.csproj" --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -o "publish/StrafeAnalyzerLocal"
           Copy-Item "Release/strafe analyzer.dll" "publish/StrafeAnalyzerLocal/strafe analyzer.dll"
           if (Test-Path "Release/strafe analyzer.pdb") {
             Copy-Item "Release/strafe analyzer.pdb" "publish/StrafeAnalyzerLocal/strafe analyzer.pdb"
@@ -40,7 +40,7 @@ jobs:
       - name: Upload local package
         uses: actions/upload-artifact@v4
         with:
-          name: StrafeAnalyzerLocal-Windows-x86
+          name: StrafeAnalyzerLocal-Windows-x64
           path: publish/StrafeAnalyzerLocal/*
           if-no-files-found: error
           retention-days: 14
