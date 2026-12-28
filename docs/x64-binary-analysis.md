@@ -448,3 +448,21 @@ At `client.dll + 0x0D6E50`, the routine consumes values from `EDX`, `R9B`, and `
 - No additional user capture is required for this static conclusion.
 
 The next meaningful static target is the helper at `client.dll + 0x99420` and the construction/registration path for the object whose vtable is dispatched at byte offset `0x770`. Only after identifying that object's dynamic type can the relevant virtual method be compared with the engine's CreateMove call path.
+
+
+## Correction: exact call target in the ClientMode wrapper (2026-12-29)
+
+A byte-level recheck of the `CALL rel32` instruction at `client.dll + 0x0E6C91` found an important address transcription error in the earlier notes. The instruction bytes are `E8 8A 37 FB FF`; relative to the next instruction at RVA `0x0E6C96`, the actual destination is **RVA `0x09A420`**, not `0x099420`.
+
+The actual target at `client.dll + 0x09A420` is only:
+
+```asm
+mov rax, qword ptr [rip + 0x55D871] ; global at client.dll + 0x5F7C98
+ret
+```
+
+This is a simple global-pointer getter. It does not contain the large function body previously attributed to the call target. The separate routine beginning at RVA `0x099280` ends at `0x09942C`; RVA `0x099420` lies inside that other function's epilogue and is not the call destination.
+
+Accordingly, the wrapper at RVA `0x0E6C80` does the following: calls the getter at `0x09A420`, receives the pointer stored at global RVA `0x5F7C98`, checks it for null, reads its first pointer (vtable), restores its saved argument registers, and tail-jumps through byte offset `0x770` (vtable slot 238). This is a more precise description of the wrapper, but the dynamic type of the returned object and the semantic name/prototype of slot 238 remain unproven.
+
+The previous section's wording that the call target itself was a larger helper must be read as superseded by this correction. The actual getter is now established; the global's initialization/assignment cross-references and the target object's RTTI/vtable remain the next static targets. No CreateMove hook target is selected from this alone.
