@@ -2,6 +2,8 @@
 #include "netvars.h"
 #include "fnv1.h"
 
+#include <unordered_set>
+
 namespace netvar_manager {
 	using netvar_key_value_map = std::unordered_map<uint32_t, uintptr_t>;
 	using netvar_table_map = std::unordered_map<uint32_t, netvar_key_value_map>;
@@ -28,9 +30,15 @@ namespace netvar_manager {
 		RecvTable* table,
 		const bool dump_vars,
 		std::map<std::string, std::map<uintptr_t, std::string>>& var_dump,
-		const size_t child_offset = 0)
+		const size_t child_offset,
+		std::unordered_set<const RecvTable*>& active_tables,
+		const size_t depth)
 	{
-		if (!table || !table->m_pProps || table->m_nProps <= 0)
+		// A malformed or cyclic RecvTable graph must never recurse indefinitely.
+		constexpr size_t kMaxRecvTableDepth = 64;
+		if (!table || !table->m_pProps || table->m_nProps <= 0 || depth >= kMaxRecvTableDepth)
+			return;
+		if (!active_tables.insert(table).second)
 			return;
 
 		for (int i = 0; i < table->m_nProps; ++i)
@@ -45,7 +53,8 @@ namespace netvar_manager {
 				if (name.empty() || name.front() != '0')
 					add_props_for_table(
 						table_map, table_name_hash, table_name, prop.m_pDataTable,
-						dump_vars, var_dump, static_cast<size_t>(prop.m_Offset) + child_offset);
+						dump_vars, var_dump, static_cast<size_t>(prop.m_Offset) + child_offset,
+						active_tables, depth + 1);
 			}
 
 			if (name.empty() || name.front() != 'm')
@@ -58,6 +67,8 @@ namespace netvar_manager {
 			if (dump_vars)
 				var_dump[table_name][offset] = name;
 		}
+
+		active_tables.erase(table);
 	}
 
 	void initialize_props(netvar_table_map& table_map)
@@ -78,7 +89,9 @@ namespace netvar_manager {
 
 			const std::string table_name(table->m_pNetTableName);
 			const auto table_name_hash = fnv::hash(table_name.c_str());
-			add_props_for_table(table_map, table_name_hash, table_name, table, dump_vars, var_dump);
+			std::unordered_set<const RecvTable*> active_tables;
+			add_props_for_table(table_map, table_name_hash, table_name, table,
+				dump_vars, var_dump, 0, active_tables, 0);
 		}
 	}
 }
