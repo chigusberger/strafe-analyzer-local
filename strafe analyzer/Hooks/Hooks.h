@@ -11,7 +11,7 @@ namespace Hooks
 
 	namespace CreateMove
 	{
-#ifdef _WIN64
+#if defined(_M_X64)
 		// x64 Windows has one calling convention. The hooked member function's
 		// this pointer is an ordinary first argument (RCX).
 		using CreateMove_fn = bool(*)(void*, float, CUserCmd*);
@@ -28,7 +28,7 @@ namespace Hooks
 	{
 		using PaintTraverse_fn = void(__thiscall*)(IPanel*, unsigned int, bool, bool);
 		inline PaintTraverse_fn PaintTraverse_original = nullptr;
-#ifdef _WIN64
+#if defined(_M_X64)
 		void Hook(IPanel* self, unsigned int panel, bool force_repaint, bool allow_force);
 #else
 		void __stdcall Hook(unsigned int panel, bool force_repaint, bool allow_force);
@@ -39,7 +39,7 @@ namespace Hooks
 	{
 		using LockCursor_fn = void(__thiscall*)(ISurface*);
 		inline LockCursor_fn LockCursor_original = nullptr;
-#ifdef _WIN64
+#if defined(_M_X64)
 		void Hook(ISurface* self);
 #else
 		void __stdcall Hook();
@@ -50,7 +50,7 @@ namespace Hooks
 	{
 		using GameUI_fn = void(__thiscall*)(IGameUI*, const char*, int, int, int);
 		inline GameUI_fn GameUI_original = nullptr;
-#ifdef _WIN64
+#if defined(_M_X64)
 		void Hook(IGameUI* self, const char* game, int IP, int connectionPort, int queryPort);
 #else
 		void __stdcall Hook(const char* game, int IP, int connectionPort, int queryPort);
