@@ -62,6 +62,19 @@ A first disassembly of the exported `CreateInterface` entry confirms a 64-bit fa
 4. Do not infer ClientMode from the old x86 `client_vtable[10] + 0x5` expression. The x64 object construction and pointer indirection must be derived from this build.
 5. The x64 early return in `Interfaces::Initialize` remains intentional. It prevents the DLL from installing hooks while ABI details are unknown.
 
+## Additional x64 ABI audit
+
+The original hook declarations were written around the 32-bit Windows calling conventions. On Windows x64, member-function hooks receive the object pointer as the first ordinary argument; retaining the old x86 `ecx/edx` shim parameters shifts every subsequent argument and corrupts the callback ABI.
+
+The x64 callback declarations and trampoline calls have now been split from the x86 declarations for:
+
+- `IClientMode::CreateMove` — explicit object pointer, sample time, and `CUserCmd*`.
+- `IPanel::PaintTraverse` — explicit panel interface pointer and three method arguments.
+- `ISurface::LockCursor` — explicit surface pointer.
+- `IGameUI::OnConnectToServer` — explicit game UI pointer and four method arguments.
+
+The CreateMove hook now preserves the original method's boolean return value and calls the original only once when the command is null/invalid. PaintTraverse also now stops after handling the matching panel instead of falling through into the next switch case. These are source-level ABI/control-flow corrections; they do not prove that the selected vtable indices or the actual target functions are correct for this game build. The fail-closed initialization guard remains enabled.
+
 ## Next engineering steps
 
 - Build a reproducible PE/RTTI inspection utility or use an instruction-aware disassembler to map the x64 class metadata and references.
