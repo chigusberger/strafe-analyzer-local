@@ -41,6 +41,22 @@ jobs:
             Copy-Item $pdb "publish/StrafeAnalyzerLocal/strafe analyzer.pdb"
           }
 
+          function Assert-PeX64([string]$path) {
+            $bytes = [System.IO.File]::ReadAllBytes($path)
+            if ($bytes.Length -lt 256 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) {
+              throw "Invalid PE file: $path"
+            }
+            $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+            if ($peOffset -lt 0 -or $peOffset + 6 -gt $bytes.Length -or
+                [BitConverter]::ToUInt32($bytes, $peOffset) -ne 0x00004550 -or
+                [BitConverter]::ToUInt16($bytes, $peOffset + 4) -ne 0x8664) {
+              throw "Expected an x64 PE binary (machine 0x8664): $path"
+            }
+          }
+
+          Assert-PeX64 "publish/StrafeAnalyzerLocal/StrafeAnalyzerInjector.exe"
+          Assert-PeX64 "publish/StrafeAnalyzerLocal/strafe analyzer.dll"
+
       - name: Upload local package
         uses: actions/upload-artifact@v4
         with:
