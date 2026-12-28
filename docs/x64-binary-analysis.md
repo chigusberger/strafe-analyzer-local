@@ -194,3 +194,23 @@ The Ghidra export was cross-checked against the original PE bytes, using the PE 
 This independently confirms that slot 21 of the vftable at `0x180479EE8` points to the wrapper at `0x1800E6C80`. Disassembly of that wrapper shows it saves `R8` and `XMM1`, obtains an object through `FUN_18009A420`, then tail-jumps through vtable byte offset `0x770` on that returned object. Thus the wrapper's incoming register usage is consistent with the Microsoft x64 ABI for a member call with the command pointer in R8 and the floating sample-time parameter in XMM1. This confirms the slot-to-wrapper relationship and the wrapper's register forwarding, but not the internal command-field layout or the semantics of the downstream virtual method at slot 238.
 
 The data at VA `0x1805B1280` begins with pointer `0x1805B1630` in the on-disk image. Since this is an on-disk initialized value and not a live process capture, it must not be interpreted as the runtime `CGlobalVars` pointer without tracing its relocation and initialization path. Any prior assertion that this address alone proves the live globals pointer is too strong; runtime evidence and instruction-level dataflow are still required.
+
+
+## Reassessment of candidate CreateMove wrapper and ClientMode identification (2026-12-28)
+
+A direct disassembly with LLVM's PE-aware x86-64 decoder was performed against the supplied `bin/x64/client.dll` bytes. This corrects an earlier overstatement in the investigation notes.
+
+At `0x1800E6C80`, the code is:
+
+- saves incoming `R8` in `RBX`;
+- saves `XMM1` in `XMM6`;
+- calls `0x18009A420`, which loads a pointer-sized global from `0x1805F7C98`;
+- if non-null, loads the object's vtable and tail-jumps through byte offset `0x770` (slot 238).
+
+It does not dereference the incoming `RCX` object, nor does it read fields from the incoming command pointer. Therefore the function at slot 21 of the table at `0x180479EE8` is confirmed to be a forwarding wrapper with this register behavior, but the available static evidence does not establish that it is the semantic `IClientMode::CreateMove` implementation expected by the legacy hook. Slot 21 must not be described as fully validated for hooking until the downstream object's class and slot 238 target are resolved.
+
+A further disassembly of the initializer at `0x1801F4A23` shows it writes the table address `0x180479EE8` into an object at `0x180690020`. Nearby RTTI/name data at `0x180479EC8` contains the literal `CounterStrikeViewport`. This is evidence that the earlier assumption identifying the object at `0x180690020` as `ClientModeCSNormal` may be wrong. The object and vftable need re-identification through the complete-object-locator immediately preceding the vftable and constructor call graph before using it as ClientMode.
+
+The global at `0x1805F7C98` is pointer-initialized through PE relocations and its on-disk bytes cannot identify the runtime pointee. The separate global at `0x1805B1280` contains an on-disk pointer to `0x1805B1630`, but that is not sufficient to label it `CGlobalVars` either. Previous wording suggesting that the candidate globals pointer or slot-21 wrapper had been semantically validated should be treated as superseded by this stricter assessment.
+
+**Current decision:** keep x64 hooks disabled. The next static task is to resolve the COL/vftable identity around `0x180479EE8`, then follow the wrapper's global object and slot-238 target. Separately, the x64 `CUserCmd` offsets and VGUI hook slots remain unverified.
