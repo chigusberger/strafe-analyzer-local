@@ -74,13 +74,22 @@ DWORD WINAPI initialize(void* instance)
 	try
 	{
 		Indices::Initialize();
-		if (!Interfaces::Initialize())
+
+		// The client module can be mapped before its interfaces, globals and
+		// recv tables are fully initialized. Retry discovery for up to 30s;
+		// every failed attempt is fail-closed and installs no hooks.
+		bool interfaces_ready = false;
+		for (int attempt = 0; attempt < 150; ++attempt)
 		{
-			UnloadCurrentModule(module);
-			return 0;
+			if (Interfaces::Initialize())
+			{
+				interfaces_ready = true;
+				break;
+			}
+			Sleep(200);
 		}
 
-		if (!Hooks::Initialize())
+		if (!interfaces_ready || !Hooks::Initialize())
 		{
 			UnloadCurrentModule(module);
 			return 0;
