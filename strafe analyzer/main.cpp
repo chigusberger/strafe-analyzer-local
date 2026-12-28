@@ -8,6 +8,7 @@
 #include "Servers.h"
 
 #include <exception>
+#include <string>
 
 std::vector<Server> AllowedServers::servers;
 
@@ -21,23 +22,25 @@ namespace
 	bool IsSupportedGame()
 	{
 		char buffer[MAX_PATH] = {};
-		if (!GetModuleFileNameA(nullptr, buffer, MAX_PATH))
+		const auto length = GetModuleFileNameA(nullptr, buffer, MAX_PATH);
+		if (!length || length >= MAX_PATH)
 			return false;
 
+		// CS:S runs as hl2.exe; identify the installed game directory rather
+		// than searching the executable filename for the game's display name.
 		game = buffer;
-		const auto separator = game.find_last_of('\\');
-		if (separator != std::string::npos)
-			game.erase(0, separator + 1);
-
-		if (game.find("Counter-Strike Source") != std::string::npos)
-			game_engine = ENGINE_CSS;
-		else
+		if (game.find("Counter-Strike Source") == std::string::npos &&
+			game.find("counter-strike source") == std::string::npos)
+		{
 			game_engine = -1;
+			return false;
+		}
 
-		return game_engine == ENGINE_CSS;
+		game_engine = ENGINE_CSS;
+		return true;
 	}
 
-	void ShutdownAndUnload(HMODULE module)
+	void UnloadCurrentModule(HMODULE module)
 	{
 		FreeLibraryAndExitThread(module, 0);
 	}
@@ -46,8 +49,9 @@ namespace
 DWORD WINAPI initialize(void* instance)
 {
 	const auto module = static_cast<HMODULE>(instance);
+	bool hooks_initialized = false;
 
-	// Wait a bounded time for the game's browser module; do not hang forever.
+	// Wait up to 30 seconds for the game's browser module; never wait forever.
 	bool browser_ready = false;
 	for (int attempt = 0; attempt < 150; ++attempt)
 	{
@@ -60,16 +64,26 @@ DWORD WINAPI initialize(void* instance)
 	}
 
 	if (!browser_ready || !IsSupportedGame())
-		ShutdownAndUnload(module);
+	{
+		UnloadCurrentModule(module);
+		return 0;
+	}
 
 	try
 	{
 		Indices::Initialize();
 		if (!Interfaces::Initialize())
-			ShutdownAndUnload(module);
+		{
+			UnloadCurrentModule(module);
+			return 0;
+		}
 
 		if (!Hooks::Initialize())
-			ShutdownAndUnload(module);
+		{
+			UnloadCurrentModule(module);
+			return 0;
+		}
+		hooks_initialized = true;
 
 		AllowedServers::Initialize();
 		render::setup_fonts();
@@ -83,21 +97,23 @@ DWORD WINAPI initialize(void* instance)
 
 		while (!GetAsyncKeyState(VK_END))
 			std::this_thread::sleep_for(std::chrono::milliseconds(50));
-
-		Hooks::Release();
-		Sleep(100);
 	}
 	catch (const std::exception&)
 	{
-		// Initialization failures must not escape the worker thread.
-		Hooks::Release();
+		// Keep C++ exceptions inside the worker thread and release hooks below.
 	}
 	catch (...)
 	{
-		Hooks::Release();
+		// Keep unexpected initialization failures from terminating the game.
 	}
 
-	ShutdownAndUnload(module);
+	if (hooks_initialized)
+	{
+		Hooks::Release();
+		Sleep(100);
+	}
+
+	UnloadCurrentModule(module);
 	return 0;
 }
 
