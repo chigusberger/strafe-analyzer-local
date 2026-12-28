@@ -171,3 +171,26 @@ A full Ghidra 12.2 XML program export for the supplied x64 `client.dll` was prov
 The export records a function beginning at `0x1800E6C80` with range `0x1800E6C80–0x1800E6CC4`, and defined data at `0x180479EE8` and `0x1805B1280`. These addresses coincide with candidate locations already being investigated, but the XML alone does not label the function as `CreateMove` or prove that either data location is the live ClientMode vftable/global pointer. They remain candidates, not newly confirmed ABI facts.
 
 The next useful static-analysis input is a Ghidra listing/decompiler export for the candidate initializer, the function at `0x1800E6C80`, the code that references the ClientMode vftable, and all code that reads or writes `CUserCmd` members. Include cross-references and instruction bytes. Until those are available and correlated with the supplied runtime log, the x64 early return remains mandatory.
+
+
+## Independent raw-PE verification of ClientMode vftable (2026-12-28)
+
+The Ghidra export was cross-checked against the original PE bytes, using the PE section table to translate VA to file offset (rather than relying on a disassembler's section display). The 8-byte entries beginning at VA `0x180479EE8` are valid pointers into the executable `.text` image. The first 32 entries include:
+
+| Slot | Target VA |
+|---:|---:|
+| 0 | `0x1801F3DE0` |
+| 1 | `0x1801F4D60` |
+| 2 | `0x1801F4B80` |
+| 16 | `0x1800E81B0` |
+| 17 | `0x1801F4EC0` |
+| 18 | `0x1800E84E0` |
+| 19 | `0x1800E79B0` |
+| 20 | `0x1800E8170` |
+| 21 | `0x1800E6C80` |
+| 22 | `0x1800E8010` |
+| 23 | `0x1800E80F0` |
+
+This independently confirms that slot 21 of the vftable at `0x180479EE8` points to the wrapper at `0x1800E6C80`. Disassembly of that wrapper shows it saves `R8` and `XMM1`, obtains an object through `FUN_18009A420`, then tail-jumps through vtable byte offset `0x770` on that returned object. Thus the wrapper's incoming register usage is consistent with the Microsoft x64 ABI for a member call with the command pointer in R8 and the floating sample-time parameter in XMM1. This confirms the slot-to-wrapper relationship and the wrapper's register forwarding, but not the internal command-field layout or the semantics of the downstream virtual method at slot 238.
+
+The data at VA `0x1805B1280` begins with pointer `0x1805B1630` in the on-disk image. Since this is an on-disk initialized value and not a live process capture, it must not be interpreted as the runtime `CGlobalVars` pointer without tracing its relocation and initialization path. Any prior assertion that this address alone proves the live globals pointer is too strong; runtime evidence and instruction-level dataflow are still required.
