@@ -32,7 +32,7 @@ bool Interfaces::Initialize()
 	if (!client || !ent_list || !engine || !panel || !surface || !input || !gameui)
 		return false;
 
-	const auto client_vtable = *reinterpret_cast<DWORD**>(client);
+	const auto client_vtable = *reinterpret_cast<uintptr_t**>(client);
 	if (!client_vtable || !client_vtable[10])
 		return false;
 
@@ -45,12 +45,12 @@ bool Interfaces::Initialize()
 	if (!init_address)
 		return false;
 
-	for (DWORD offset = 0; offset <= 0xFF; ++offset)
+	for (uintptr_t offset = 0; offset <= 0xFF; ++offset)
 	{
 		if (*reinterpret_cast<PBYTE>(init_address + offset) == 0xA3)
 		{
 			globals = reinterpret_cast<CGlobalVars*>(
-				*reinterpret_cast<PDWORD>(*reinterpret_cast<PDWORD>(init_address + offset + 1)));
+				*reinterpret_cast<uintptr_t*>(*reinterpret_cast<uintptr_t*>(init_address + offset + 1)));
 			break;
 		}
 	}
