@@ -133,55 +133,6 @@ void c_menu::MainMenuTab()
 }
 
 
-void c_menu::ServersTab()
-{
-	zgui::next_column(50, 0);
-	zgui::begin_groupbox("", { 530, 320 }, 0);
-	{
-		//FREE
-		zgui::text("Choose a gamemode type to see all servers that support the analyzer!");
-		zgui::combobox("Gamemodes #Gamemodes", { "Bhop", "Surf", "KZ", "HNS" }, g_menu.gamemode);
-	
-		zgui::dummy();
-
-		// Loop through all servers
-		for (int i = 0; i < AllowedServers::servers.size(); i++)
-		{
-			// If the server is the correct engine that we are on
-			if (AllowedServers::servers[i].GetEngine() == game_engine)
-			{
-				// If the server is the selected gamemode filter
-				if (AllowedServers::servers[i].GetGamemode() == static_cast<Gamemodes>(g_menu.gamemode))
-				{
-					std::string text = "Join " + AllowedServers::servers[i].GetName() 
-									+ " #" + AllowedServers::servers[i].GetName();
-					const char* textConverted = text.c_str();
-
-					// This draws the text, and if clicked it connects to the servers IP
-					if (zgui::clickable_text(textConverted))
-					{
-						
-						std::string text2 = "connect " + AllowedServers::servers[i].GetIp() + ":"
-											+ AllowedServers::servers[i].GetPort();
-						const char* textConverted2 = text2.c_str();
-
-						if (game_engine == ENGINE_CSGO)
-						{
-							Interfaces::engine->execute_cmd_csgo(textConverted2);
-						}
-						else
-						{
-							Interfaces::engine->execute_cmd_css(textConverted2);
-						}
-					}
-				}
-			}
-		}
-	}
-	zgui::end_groupbox();
-}
-
-
 void c_menu::StrafeTrainerTab()
 {
 	zgui::next_column(50, 0);
