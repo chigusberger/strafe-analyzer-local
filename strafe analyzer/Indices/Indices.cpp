@@ -118,7 +118,7 @@ void Indices::Initialize()
 		sidemove = 0x20;
 		buttons = 0x28;
 		mousedx = 0x3C;
-		mousedy = 0x40;
+		mousedy = 0x3E;
 #else
 		command_number = 0x4;
 		viewangles = 0xC;
