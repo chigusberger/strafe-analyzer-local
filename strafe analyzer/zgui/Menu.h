@@ -35,12 +35,9 @@ public:
 		color bg = { 8, 11, 16, 255 };
 	} colors;
 
-	int gamemode = 0;
-
 	struct 
 	{
 		bool mainMenu = true, 
-			servers = false,
 			strafeTrainer = false,
 			keys = false,
 			routetool = false,
@@ -135,7 +132,6 @@ public:
 private:
 	void MainMenuTab();
 
-	void ServersTab();
 
 	void StrafeTrainerTab();
 
