@@ -4,20 +4,20 @@ c_utils g_utils;
 uintptr_t c_utils::find_signature(const char* module, const char* signature)
 {
 	const char* pat = signature;
-	DWORD firstmatch = 0;
-	DWORD rangestart = (DWORD)GetModuleHandleA(module);
+	uintptr_t firstmatch = 0;
+	uintptr_t rangestart = reinterpret_cast<uintptr_t>(GetModuleHandleA(module));
 	MODULEINFO miModInfo;
 
-	GetModuleInformation(GetCurrentProcess(), (HMODULE)rangestart, &miModInfo, sizeof(MODULEINFO));
+	GetModuleInformation(GetCurrentProcess(), reinterpret_cast<HMODULE>(rangestart), &miModInfo, sizeof(MODULEINFO));
 
-	DWORD rangeEnd = rangestart + miModInfo.SizeOfImage;
+	uintptr_t rangeEnd = rangestart + miModInfo.SizeOfImage;
 
-	for (DWORD pCur = rangestart; pCur < rangeEnd; pCur++)
+	for (uintptr_t pCur = rangestart; pCur < rangeEnd; pCur++)
 	{
 		if (!*pat)
 			return firstmatch;
 
-		if (*(PBYTE)pat == '\?' || *(BYTE*)pCur == GET_BYTE(pat))
+		if (*reinterpret_cast<const BYTE*>(pat) == '\?' || *reinterpret_cast<BYTE*>(pCur) == GET_BYTE(pat))
 		{
 			if (!firstmatch)
 				firstmatch = pCur;
@@ -25,7 +25,7 @@ uintptr_t c_utils::find_signature(const char* module, const char* signature)
 			if (!pat[2])
 				return firstmatch;
 
-			if (*(PWORD)pat == '\?\?' || *(PBYTE)pat != '\?')
+			if (*reinterpret_cast<const WORD*>(pat) == '\?\?' || *(PBYTE)pat != '\?')
 				pat += 3;
 
 			else
