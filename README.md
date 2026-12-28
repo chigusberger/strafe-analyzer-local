@@ -34,7 +34,7 @@
 
 Скрипт восстанавливает NuGet-зависимости, затем собирает решение через MSBuild.
 
-GitHub Actions собирает Analyzer DLL (Release Win32), публикует self-contained Injector (Windows x86) и объединяет их в artifact `StrafeAnalyzerLocal-Windows-x86`. Успешная компиляция не означает, что загрузка DLL и функции анализатора проверены в самой игре. Предыдущая подтверждённая сборка только DLL: [workflow run №20](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52306557381).
+GitHub Actions собирает Analyzer DLL (Release Win32), публикует self-contained Injector (Windows x86) и объединяет их в artifact `StrafeAnalyzerLocal-Windows-x86`. Успешная компиляция не означает, что загрузка DLL и функции анализатора проверены в самой игре. Последняя успешная сборка Injector и DLL: [workflow run №34](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52320530973), commit `1be38d07c8c3742739dcca8221a2d86a81fbfc56`.
 
 ## Текущее состояние
 
@@ -45,7 +45,7 @@ GitHub Actions собирает Analyzer DLL (Release Win32), публикует
 - [x] Убрана автоматическая отправка команд `sv_cheats 1`, `sv_lan 1` и `retry`.
 - [x] Исправлено определение CS:S по пути установки игры (CS:S использует `hl2.exe`).
 - [x] Подтвердить успешную CI-сборку исходной DLL (GitHub Actions, Release x86; artifact опубликован).
-- [ ] Завершить аудит сетевых и серверных зависимостей (проверка продолжается).
+- [ ] Завершить аудит сетевых и серверных зависимостей (проверка продолжается; в проверенных группах исходников сетевые API и старый адрес сервера не обнаружены).
 - [x] Реализовать локальные JSON-конфигурации в `%LOCALAPPDATA%\\StrafeAnalyzerLocal\\Config` и добавить кнопки сохранения/загрузки.
 - [x] Добавлен первый вариант Injector: обнаружение уже запущенного `hl2.exe`, выбор процесса CS:S и явная загрузка x86 DLL.
 - [ ] Проверить Injector и загрузку DLL на реальной установке CS:S.
