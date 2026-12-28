@@ -26,7 +26,7 @@ if (-not $msbuild) {
     throw "MSBuild was not found. Install Visual Studio 2022 with the Desktop development with C++ workload."
 }
 
-& $msbuild.Source $solution /m "/p:Configuration=$Configuration" /p:Platform=Win32 /verbosity:minimal
+& $msbuild.Source $solution /m "/p:Configuration=$Configuration" /p:Platform=x86 /verbosity:minimal
 if ($LASTEXITCODE -ne 0) {
     throw "MSBuild failed with exit code $LASTEXITCODE"
 }
