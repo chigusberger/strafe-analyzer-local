@@ -18,6 +18,13 @@ bool Interfaces::Initialize()
 	if (game_engine != ENGINE_CSS)
 		return false;
 
+#ifdef _WIN64
+	// The legacy interface/global discovery below was written for the x86
+	// Source client (absolute-address operands and 32-bit object layouts).
+	// Do not run it against CS:S x64 until its signatures, vtable slots and
+	// structure offsets have been verified against the installed x64 binaries.
+	return false;
+#else
 	client = seek_interface<IBaseClientDLL>("client.dll", "VClient");
 	ent_list = seek_interface<IClientEntityList>("client.dll", "VClientEntityList");
 	engine = seek_interface<IVEngineClient>("engine.dll", "VEngineClient");
@@ -61,4 +68,5 @@ bool Interfaces::Initialize()
 	// Do not alter sv_cheats, sv_lan, or connection state automatically.
 	// The user configures a local/insecure training session explicitly.
 	return true;
+#endif
 }
