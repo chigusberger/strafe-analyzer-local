@@ -64,8 +64,22 @@ struct ClientClass
 class IBaseClientDLL {
 public:
 	ClientClass* get_client_classes() {
+#ifdef _WIN64
+		// This CS:S x64 build returns the client-class head as a 32-bit RVA
+		// (the implementation loads the low DWORD of its module-relative
+		// global pointer). Rebase it before treating it as a process pointer.
+		using original_fn = uint32_t(__fastcall*)(IBaseClientDLL*);
+		const auto classListRva =
+			(*reinterpret_cast<original_fn**>(this))[Indices::get_client_classes](this);
+		const auto clientModule = GetModuleHandleA("client.dll");
+		if (!clientModule || classListRva == 0 || classListRva >= 0x762000)
+			return nullptr;
+		return reinterpret_cast<ClientClass*>(
+			reinterpret_cast<uintptr_t>(clientModule) + classListRva);
+#else
 		using original_fn = ClientClass * (__thiscall*)(IBaseClientDLL*);
 		return (*reinterpret_cast<original_fn**>(this))[Indices::get_client_classes](this);
+#endif
 	}
 };
 
