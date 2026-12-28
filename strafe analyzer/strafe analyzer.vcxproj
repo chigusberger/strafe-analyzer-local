@@ -178,7 +178,6 @@
     <ClInclude Include="Interfaces\IBaseClientDLL.h" />
     <ClInclude Include="Interfaces\IClientEntityList.h" />
     <ClInclude Include="Interfaces\IConVar.h" />
-    <ClInclude Include="Interfaces\IGameUI.h" />
     <ClInclude Include="Interfaces\IInputSystem.h" />
     <ClInclude Include="Indices\Indices.h" />
     <ClInclude Include="Interfaces\Interfaces.h" />
@@ -219,7 +218,6 @@
     <ClCompile Include="SDK+\Console.cpp" />
     <ClCompile Include="Hooks\CreateMove.cpp" />
     <ClCompile Include="SDK+\Drawing.cpp" />
-    <ClCompile Include="Hooks\GameUI.cpp" />
     <ClCompile Include="Hooks\Hooks.cpp" />
     <ClCompile Include="Indices\Indices.cpp" />
     <ClCompile Include="Interfaces\Interfaces.cpp" />
