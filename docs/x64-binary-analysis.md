@@ -322,3 +322,12 @@ The capture also confirms that the resolver's safe-mode behavior is working as i
 ### Consequence for further work
 
 Do not enable `VClient` slot 36, `VEngineClient` slot 10, or `VGUI_Panel` slot 41. The next useful evidence would be a small read-only byte dump around each private executable target (for example, 32 bytes before and 64 bytes after), plus `VirtualQuery` region metadata and the containing allocation's first page. Disassemble those bytes as x86-64 and determine whether they are stable forwarding thunks, instrumentation stubs, or something else. This should be done without patching or invoking the targets. The current fail-closed guard remains mandatory.
+
+
+## Build #171 read-only private thunk byte capture (2026-12-29)
+
+Build #171 adds a bounded, read-only 32-byte dump for executable vtable targets whose memory region is classified as `MEM_PRIVATE`. The dump is emitted only after `VirtualQuery` confirms the target is readable and the allocation is private. The diagnostic does not call, patch, or change page protection on these addresses.
+
+The previously uploaded `analyzer(5).log` is timestamped 2026-12-29 01:46 and contains allocation metadata but **does not contain** the new `private-code-bytes=` records. It therefore predates the #171 diagnostic and cannot be used to disassemble the private targets. The next log must come from #171 or a later build. The only required records are the three lines for `VClient slot=36`, `VEngineClient slot=10`, and `VGUI_Panel slot=41`; no screenshots or further Ghidra export are needed.
+
+The purpose of the byte capture is to classify the private executable entries without invoking them. Even if they decode as simple jumps, their destination and ABI must be independently identified before considering any hook. The fail-closed guard remains enabled.
