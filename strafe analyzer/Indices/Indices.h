@@ -39,9 +39,6 @@ namespace Indices
 	inline int lock_cursor;
 	inline int get_cursor_pos;
 
-	//connect
-	inline int onconnect;
-
 	// input_system
 	inline int enable_input;
 
