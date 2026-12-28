@@ -1,4 +1,4 @@
-name: Build Analyzer (Win32)
+name: Build Analyzer (Win32) - local configuration
 
 on:
   push:
