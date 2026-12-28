@@ -38,7 +38,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "MSBuild failed with exit code $LASTEXITCODE"
 }
 
-$output = Join-Path $PSScriptRoot "x86\$Configuration\strafe analyzer.dll"
+$output = Join-Path $PSScriptRoot "$Configuration\strafe analyzer.dll"
 if (-not (Test-Path $output)) {
     throw "Build reported success, but expected DLL was not found at: $output"
 }
