@@ -10,7 +10,7 @@ void OnConnectToServer(int ip, int connectionPort, int queryPort)
 	(void)queryPort;
 }
 
-#ifdef _WIN64
+#if defined(_M_X64)
 void Hooks::GameUI::Hook(IGameUI* self, const char* game, int IP, int connectionPort, int queryPort)
 {
 	GameUI_original(self, game, IP, connectionPort, queryPort);
