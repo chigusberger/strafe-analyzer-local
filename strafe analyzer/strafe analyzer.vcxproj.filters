@@ -37,7 +37,6 @@
     <ClInclude Include="Interfaces\IInputSystem.h">
       <Filter>sdk\interfaces\classes</Filter>
     </ClInclude>
-    <ClInclude Include="Interfaces\IGameUI.h" />
     <ClInclude Include="Interfaces\ISurface.h">
       <Filter>sdk\interfaces\classes</Filter>
     </ClInclude>
@@ -173,7 +172,6 @@
     <ClCompile Include="zgui\zgui.cpp" />
     <ClCompile Include="zgui\zgui.cpp" />
     <ClCompile Include="Hooks\CreateMove.cpp" />
-    <ClCompile Include="Hooks\GameUI.cpp" />
     <ClCompile Include="Hooks\LockCursor.cpp" />
     <ClCompile Include="Hooks\PaintTraverse.cpp" />
     <ClCompile Include="zgui\zgui.cpp" />
