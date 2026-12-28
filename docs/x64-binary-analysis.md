@@ -141,3 +141,24 @@ A user-provided log from the supplied CS:S x64 build confirms that the resolver 
 The game subsequently exited after hook initialization. This establishes that the crash is not caused by the old early interface-discovery failure. It also means the previous runtime hook activation was premature. The current source therefore restores a fail-closed x64 path before any netvar traversal or hook installation. The log does not isolate a single crashing instruction: possible remaining causes include the legacy `RecvProp` layout, nested RecvTable interpretation, CUserCmd field offsets, hook calling conventions, panel/surface vtable indices, and Entity vtable/member assumptions. These must be checked independently instead of enabling all hooks together.
 
 A full-width return type is now used for `GetAllClasses`; no RVA rebasing heuristic is performed for this build because the runtime log proves that the function returns a normal process pointer. The x64 runtime hooks remain disabled until all accessed structures and callback signatures have evidence.
+
+
+## Source netvar structure layout audit (2026-12-28)
+
+The user-supplied runtime log includes raw 64-byte dumps of live `RecvTable` objects. These confirm the x64 prefix layout used by the current declaration:
+
+| Offset | Field | Observed representation |
+|---:|---|---|
+| `0x00` | `m_pProps` | 64-bit pointer |
+| `0x08` | `m_nProps` | 32-bit count followed by alignment padding |
+| `0x10` | `m_pDecoder` | 64-bit pointer |
+| `0x18` | `m_pNetTableName` | 64-bit pointer |
+| `0x20` | `m_bInitialized` / `m_bInMainList` | two one-byte flags |
+
+The runtime bytes are consistent across many tables and both captures. The corresponding MSVC x64 layout is 0x28 bytes. The native Source `RecvProp` declaration, with x64 pointer alignment, yields `m_pDataTable` at 0x40, `m_Offset` at 0x48, `m_ElementStride` at 0x4C, `m_nElements` at 0x50, `m_pParentArrayPropName` at 0x58, and a 0x60-byte structure. The `ClientClass` declaration yields `m_pNetworkName` at 0x10, `m_pRecvTable` at 0x18, `m_pNext` at 0x20, `m_ClassID` at 0x28, and a 0x30-byte structure.
+
+Compile-time `offsetof` and `sizeof` assertions for these x64 layouts have been added to `IBaseClientDLL.h`. These assertions ensure the compiler's layout matches the expected ABI; they do not prove that the live game uses this exact SDK variant or that every nested table/property pointer is safe. In particular, recursive table semantics, array properties, proxy callbacks, and all consumer-side netvar offsets remain unvalidated. Therefore x64 netvar traversal and hooks remain disabled.
+
+## Original loader reference
+
+The public original repository contains a loader screenshot but does not include loader source code. The screenshot's visual structure is a dark two-column window: compact title bar, left-side onboarding/disclaimer and a prominent bottom `Enable` action, right-side update/upcoming panels, restrained amber links, and a small version footer. This is the visual reference for the local launcher. Account/login, donation, Discord, and remote-update/backend elements are not required for the local fork and should not be recreated. The local equivalent should retain the original compact dark presentation and make the `Enable` action perform local game detection and injection without remote dependencies. Auto-injection must remain gated by an explicit local `-insecure` acknowledgement and must not run while the x64 analyzer DLL is in fail-closed/no-hooks mode.
