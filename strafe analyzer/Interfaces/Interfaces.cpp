@@ -15,6 +15,9 @@ IGameUI* Interfaces::gameui = nullptr;
 
 bool Interfaces::Initialize()
 {
+	if (game_engine != ENGINE_CSS)
+		return false;
+
 	client = seek_interface<IBaseClientDLL>("client.dll", "VClient");
 	ent_list = seek_interface<IClientEntityList>("client.dll", "VClientEntityList");
 	engine = seek_interface<IVEngineClient>("engine.dll", "VEngineClient");
@@ -23,40 +26,39 @@ bool Interfaces::Initialize()
 	convar = seek_interface<IConVar>("materialsystem.dll", "VEngineCvar");
 	debugoverlay = seek_interface<IVDebugOverlay>("engine.dll", "VDebugOverlay");
 	input = seek_interface<IInputSystem>("inputsystem.dll", "InputSystemVersion");
+	gameui = seek_interface<IGameUI>("gameui.dll", "GameUI");
 
-	if (game_engine == ENGINE_CSGO) gameui = seek_interface<IGameUI>("client.dll", "GameUI");
-	else if (game_engine == ENGINE_CSS) gameui = seek_interface<IGameUI>("gameui.dll", "GameUI");
+	// These interfaces are dereferenced by the hooks and feature update paths.
+	if (!client || !ent_list || !engine || !panel || !surface || !input || !gameui)
+		return false;
 
-	clientmode = **reinterpret_cast<IClientMode***>((*reinterpret_cast<DWORD**>(client))[10] + 0x5);
+	const auto client_vtable = *reinterpret_cast<DWORD**>(client);
+	if (!client_vtable || !client_vtable[10])
+		return false;
 
-	const auto pdw_client = PDWORD(*PDWORD(client));
+	clientmode = **reinterpret_cast<IClientMode***>(
+		reinterpret_cast<DWORD_PTR>(client_vtable[10]) + 0x5);
+	if (!clientmode)
+		return false;
 
-	const auto dw_init_addr = DWORD(pdw_client[0]);
+	const auto init_address = reinterpret_cast<DWORD_PTR>(client_vtable[0]);
+	if (!init_address)
+		return false;
 
-	for (DWORD dw_iter = 0; dw_iter <= 0xFF; dw_iter++)
+	for (DWORD offset = 0; offset <= 0xFF; ++offset)
 	{
-		if (*PBYTE(dw_init_addr + dw_iter) == 0xA3)
+		if (*reinterpret_cast<PBYTE>(init_address + offset) == 0xA3)
 		{
-			globals = reinterpret_cast<CGlobalVars*>(*PDWORD(*PDWORD(dw_init_addr + dw_iter + 1)));
-
+			globals = reinterpret_cast<CGlobalVars*>(
+				*reinterpret_cast<PDWORD>(*reinterpret_cast<PDWORD>(init_address + offset + 1)));
 			break;
 		}
 	}
 
-	if (game_engine == ENGINE_CSGO)
-	{
-		//EXEC commands first
-		Interfaces::engine->execute_cmd_csgo("sv_cheats 1");
-		Interfaces::engine->execute_cmd_csgo("sv_lan 1");
-		Interfaces::engine->execute_cmd_csgo("retry");
-	}
-	else
-	{
-		Interfaces::engine->execute_cmd_css("sv_cheats 1");
-		Interfaces::engine->execute_cmd_css("sv_lan 1");
-		//Interfaces::engine->execute_cmd_css("retry"); temporary
-		//Interfaces::engine->execute_cmd_css("net_graphproportionalfont 0");
-	}
+	if (!globals)
+		return false;
 
+	// Do not alter sv_cheats, sv_lan, or connection state automatically.
+	// The user configures a local/insecure training session explicitly.
 	return true;
 }
