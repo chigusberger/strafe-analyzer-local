@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "../Indices/Indices.h"
 
 class C_BaseEntity;
