@@ -38,9 +38,13 @@ if ($LASTEXITCODE -ne 0) {
     throw "MSBuild failed with exit code $LASTEXITCODE"
 }
 
-$output = Join-Path $PSScriptRoot "$Configuration\strafe analyzer.dll"
-if (-not (Test-Path $output)) {
-    throw "Build reported success, but expected DLL was not found at: $output"
+$candidateOutputs = @(
+    (Join-Path $PSScriptRoot "x64\$Configuration\strafe analyzer.dll"),
+    (Join-Path $PSScriptRoot "$Configuration\strafe analyzer.dll")
+)
+$output = $candidateOutputs | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $output) {
+    throw "Build reported success, but the x64 Analyzer DLL was not found in the expected output folders."
 }
 
 Write-Host "Build completed: $output"
