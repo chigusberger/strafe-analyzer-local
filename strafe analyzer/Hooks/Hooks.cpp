@@ -1,16 +1,16 @@
 #include "hooks.h"
 #include "../sdk+/drawing.h"
 
-unsigned int get_virtual(void* class_, unsigned int index)
+uintptr_t get_virtual(void* class_, unsigned int index)
 {
 	if (!class_)
 		return 0;
 
-	const auto vtable = *static_cast<int**>(class_);
+	const auto vtable = *static_cast<uintptr_t**>(class_);
 	if (!vtable || !vtable[index])
 		return 0;
 
-	return static_cast<unsigned int>(vtable[index]);
+	return vtable[index];
 }
 
 bool Hooks::Initialize()
