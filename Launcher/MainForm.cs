@@ -7,39 +7,32 @@ namespace StrafeAnalyzer.Launcher;
 
 internal sealed class MainForm : Form
 {
-    private const int SteamAppId = 240;
     private readonly TextBox gamePath = new() { ReadOnly = true, Dock = DockStyle.Fill };
     private readonly TextBox dllPath = new() { ReadOnly = true, Dock = DockStyle.Fill };
-    private readonly Label status = new() { AutoSize = true, Text = "Выберите hl2.exe и DLL анализатора." };
-    private readonly Button launchButton = new() { Text = "Запустить CS:S (-insecure)", AutoSize = true };
+    private readonly ComboBox processPicker = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+    private readonly Label status = new() { AutoSize = true, Text = "Выберите установленную CS:S, DLL и запустите игру вручную." };
     private readonly Button injectButton = new() { Text = "Загрузить Analyzer DLL", AutoSize = true, Enabled = false };
     private readonly Button browseGameButton = new() { Text = "Обзор…", AutoSize = true };
     private readonly Button browseDllButton = new() { Text = "Обзор…", AutoSize = true };
+    private readonly Button refreshButton = new() { Text = "Обновить список", AutoSize = true };
     private readonly TextBox log = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill };
-    private Process? launchedGame;
-    private readonly System.Windows.Forms.Timer monitor = new() { Interval = 1000 };
+    private readonly System.Windows.Forms.Timer monitor = new() { Interval = 1500 };
 
     public MainForm()
     {
         Text = "Strafe Analyzer Local";
-        MinimumSize = new Size(700, 470);
-        Size = new Size(820, 560);
+        MinimumSize = new Size(720, 480);
+        Size = new Size(840, 570);
         StartPosition = FormStartPosition.CenterScreen;
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(14), ColumnCount = 3, RowCount = 8 };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (var i = 0; i < 7; i++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        layout.Controls.Add(new Label { Text = "Путь к игре:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
+        layout.Controls.Add(new Label { Text = "Установка CS:S:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
         layout.Controls.Add(gamePath, 1, 0);
         layout.Controls.Add(browseGameButton, 2, 0);
         layout.Controls.Add(new Label { Text = "Analyzer DLL:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
@@ -48,45 +41,42 @@ internal sealed class MainForm : Form
 
         var warning = new Label
         {
-            Text = "ВНИМАНИЕ: запускайте игру только в режиме -insecure и используйте локальную тренировочную сессию. " +
-                   "Загрузка DLL доступна только для процесса CS:S, запущенного этой программой.",
+            Text = "Сначала самостоятельно запустите Counter-Strike: Source с параметром -insecure. " +
+                   "Launcher не запускает игру: он обнаруживает уже работающий hl2.exe и загружает DLL только в выбранный процесс CS:S.",
             AutoSize = true,
-            MaximumSize = new Size(740, 0),
+            MaximumSize = new Size(760, 0),
             ForeColor = Color.DarkRed,
             Padding = new Padding(0, 10, 0, 10)
         };
         layout.Controls.Add(warning, 0, 2);
         layout.SetColumnSpan(warning, 3);
 
-        var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
-        actions.Controls.Add(launchButton);
-        actions.Controls.Add(injectButton);
-        layout.Controls.Add(actions, 0, 3);
-        layout.SetColumnSpan(actions, 3);
+        layout.Controls.Add(new Label { Text = "Запущенная игра:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 3);
+        layout.Controls.Add(processPicker, 1, 3);
+        layout.Controls.Add(refreshButton, 2, 3);
 
-        layout.Controls.Add(new Label { Text = "Состояние:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 4);
-        layout.Controls.Add(status, 1, 4);
+        layout.Controls.Add(injectButton, 0, 4);
+        layout.SetColumnSpan(injectButton, 3);
+        layout.Controls.Add(new Label { Text = "Состояние:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 5);
+        layout.Controls.Add(status, 1, 5);
         layout.SetColumnSpan(status, 2);
 
         var logLabel = new Label { Text = "Журнал", AutoSize = true, Padding = new Padding(0, 10, 0, 4) };
-        layout.Controls.Add(logLabel, 0, 5);
+        layout.Controls.Add(logLabel, 0, 6);
         layout.SetColumnSpan(logLabel, 3);
-        layout.Controls.Add(log, 0, 6);
+        layout.Controls.Add(log, 0, 7);
         layout.SetColumnSpan(log, 3);
-
-        var footer = new Label { Text = "Локальная утилита. Нет авторизации, автообновления или сетевого сервера.", AutoSize = true, ForeColor = Color.DimGray };
-        layout.Controls.Add(footer, 0, 7);
-        layout.SetColumnSpan(footer, 3);
         Controls.Add(layout);
 
         browseGameButton.Click += (_, _) => BrowseGame();
         browseDllButton.Click += (_, _) => BrowseDll();
-        launchButton.Click += (_, _) => LaunchGame();
+        refreshButton.Click += (_, _) => RefreshProcesses();
         injectButton.Click += (_, _) => InjectAnalyzer();
-        monitor.Tick += (_, _) => RefreshGameState();
-        monitor.Start();
+        processPicker.SelectedIndexChanged += (_, _) => UpdateControls();
+        monitor.Tick += (_, _) => RefreshProcesses();
         RestorePaths();
-        UpdateControls();
+        RefreshProcesses();
+        monitor.Start();
     }
 
     private string SettingsPath => Path.Combine(
@@ -119,14 +109,14 @@ internal sealed class MainForm : Form
     {
         using var dialog = new OpenFileDialog { Title = "Выберите hl2.exe из папки Counter-Strike Source", Filter = "hl2.exe|hl2.exe|Executable files|*.exe" };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
-        if (!Directory.Exists(Path.Combine(Path.GetDirectoryName(dialog.FileName)!, "cstrike")))
+        if (!IsValidCssFolder(dialog.FileName))
         {
             MessageBox.Show(this, "В выбранной папке не найдена подпапка cstrike. Выберите hl2.exe из установки Counter-Strike: Source.", "Неверная папка игры", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         gamePath.Text = dialog.FileName;
         SavePaths();
-        UpdateControls();
+        RefreshProcesses();
     }
 
     private void BrowseDll()
@@ -138,42 +128,6 @@ internal sealed class MainForm : Form
         UpdateControls();
     }
 
-    private void LaunchGame()
-    {
-        try
-        {
-            if (!File.Exists(gamePath.Text)) throw new FileNotFoundException("Не найден hl2.exe.");
-            if (!IsValidCssFolder(gamePath.Text)) throw new InvalidOperationException("Путь не похож на установку Counter-Strike: Source.");
-
-            if (launchedGame is { HasExited: false })
-            {
-                MessageBox.Show(this, "Игра, запущенная этим Launcher, уже работает.", "CS:S уже запущена", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-
-            var start = new ProcessStartInfo
-            {
-                FileName = gamePath.Text,
-                WorkingDirectory = Path.GetDirectoryName(gamePath.Text)!,
-                Arguments = "-game cstrike -insecure",
-                UseShellExecute = false
-            };
-            start.Environment["SteamAppId"] = SteamAppId.ToString();
-            start.Environment["SteamGameId"] = SteamAppId.ToString();
-            launchedGame = Process.Start(start) ?? throw new InvalidOperationException("Windows не вернула процесс игры.");
-
-            Log("CS:S запущена с параметрами: -game cstrike -insecure");
-            Log("PID процесса: " + launchedGame.Id);
-            status.Text = "Ожидание запуска игры…";
-            UpdateControls();
-        }
-        catch (Exception ex)
-        {
-            Log("Ошибка запуска: " + ex.Message);
-            MessageBox.Show(this, ex.Message, "Не удалось запустить CS:S", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
-    }
-
     private static bool IsValidCssFolder(string exePath)
     {
         var dir = Path.GetDirectoryName(exePath);
@@ -182,67 +136,84 @@ internal sealed class MainForm : Form
             && Directory.Exists(Path.Combine(dir, "cstrike"));
     }
 
-    private void RefreshGameState()
+    private void RefreshProcesses()
     {
-        if (launchedGame is { HasExited: true })
+        var selectedPid = (processPicker.SelectedItem as GameProcess)?.Id;
+        var matches = new List<GameProcess>();
+        if (IsValidCssFolder(gamePath.Text))
         {
-            Log("Процесс игры завершён.");
-            launchedGame.Dispose();
-            launchedGame = null;
+            foreach (var process in Process.GetProcessesByName("hl2"))
+            {
+                try
+                {
+                    var path = process.MainModule?.FileName;
+                    if (!string.IsNullOrWhiteSpace(path) &&
+                        Path.GetFullPath(path).Equals(Path.GetFullPath(gamePath.Text), StringComparison.OrdinalIgnoreCase))
+                        matches.Add(new GameProcess(process.Id, path));
+                    else
+                        process.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    Log($"Не удалось проверить процесс {process.Id}: {ex.Message}");
+                    process.Dispose();
+                }
+            }
         }
+
+        processPicker.BeginUpdate();
+        processPicker.Items.Clear();
+        foreach (var item in matches) processPicker.Items.Add(item);
+        var selectedIndex = matches.FindIndex(p => p.Id == selectedPid);
+        if (matches.Count > 0) processPicker.SelectedIndex = selectedIndex >= 0 ? selectedIndex : 0;
+        processPicker.EndUpdate();
+
+        if (matches.Count == 0)
+            status.Text = "CS:S не обнаружена. Запусти игру вручную с -insecure.";
         UpdateControls();
     }
 
+    private GameProcess? SelectedGame => processPicker.SelectedItem as GameProcess;
+
     private void UpdateControls()
     {
-        var gameSelected = File.Exists(gamePath.Text) && IsValidCssFolder(gamePath.Text);
+        var gameSelected = IsValidCssFolder(gamePath.Text);
         var dllSelected = File.Exists(dllPath.Text);
-        var running = launchedGame is { HasExited: false };
-        launchButton.Enabled = gameSelected && !running;
-        injectButton.Enabled = running && dllSelected;
-        if (!running && status.Text.StartsWith("Ожидание", StringComparison.Ordinal))
-            status.Text = "Игра не запущена этим Launcher.";
-        else if (running)
-            status.Text = "CS:S запущена в режиме -insecure (PID " + SafePid() + ").";
-    }
-
-    private string SafePid()
-    {
-        try { return launchedGame?.Id.ToString() ?? "—"; }
-        catch { return "—"; }
+        var processSelected = SelectedGame is not null;
+        injectButton.Enabled = gameSelected && dllSelected && processSelected;
+        if (processSelected)
+            status.Text = $"Обнаружена CS:S (PID {SelectedGame!.Id}). Можно загрузить DLL.";
     }
 
     private void InjectAnalyzer()
     {
         try
         {
-            if (launchedGame is null || launchedGame.HasExited)
-                throw new InvalidOperationException("Сначала запустите CS:S кнопкой этого Launcher.");
-            if (!File.Exists(dllPath.Text))
-                throw new FileNotFoundException("Analyzer DLL не найдена.");
-
+            var selected = SelectedGame ?? throw new InvalidOperationException("Сначала запустите CS:S вручную и обновите список процессов.");
+            if (!File.Exists(dllPath.Text)) throw new FileNotFoundException("Analyzer DLL не найдена.");
             ValidateX86Dll(dllPath.Text);
-            var expectedRoot = Path.GetFullPath(Path.GetDirectoryName(gamePath.Text)!);
-            var actualExe = Path.GetFullPath(launchedGame.MainModule?.FileName ?? "");
+
+            using var target = Process.GetProcessById(selected.Id);
+            var actualExe = Path.GetFullPath(target.MainModule?.FileName ?? "");
             if (!actualExe.Equals(Path.GetFullPath(gamePath.Text), StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("PID больше не соответствует выбранному hl2.exe. Перезапустите игру через Launcher.");
-            if (!actualExe.StartsWith(expectedRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Процесс находится вне выбранной папки CS:S.");
+                throw new InvalidOperationException("Выбранный процесс больше не соответствует указанной установке CS:S. Обновите список.");
 
             var digest = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(dllPath.Text))).ToLowerInvariant();
+            Log($"Целевой процесс: hl2.exe, PID {selected.Id}");
             Log("SHA-256 DLL: " + digest);
-            var result = NativeLoader.LoadLibraryInProcess(launchedGame.Id, Path.GetFullPath(dllPath.Text));
-            if (!result)
-                throw new InvalidOperationException("Windows не подтвердила успешную загрузку DLL. Проверьте журнал и совместимость игры.");
-            Log("LoadLibrary завершился успешно. Это подтверждает загрузку модуля, но не проверяет работу функций анализатора.");
+            if (!NativeLoader.LoadLibraryInProcess(selected.Id, Path.GetFullPath(dllPath.Text)))
+                throw new InvalidOperationException("Windows не подтвердила успешную загрузку DLL.");
+
+            Log("LoadLibraryW завершилась успешно. Это подтверждает загрузку модуля, но не проверяет работу функций анализатора.");
             status.Text = "DLL загружена; проверьте меню в игре.";
-            MessageBox.Show(this, "Analyzer DLL загружена в процесс CS:S. Проверьте появление меню и работу функций в локальной игре.", "Загрузка завершена", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, "Analyzer DLL загружена в выбранный процесс CS:S. Проверьте появление меню и работу функций в локальной игре.", "Загрузка завершена", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
             Log("Ошибка загрузки DLL: " + ex.Message);
             MessageBox.Show(this, ex.Message, "Не удалось загрузить Analyzer DLL", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+        RefreshProcesses();
     }
 
     private static void ValidateX86Dll(string path)
@@ -266,8 +237,12 @@ internal sealed class MainForm : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         monitor.Stop();
-        launchedGame?.Dispose();
         base.OnFormClosing(e);
+    }
+
+    private sealed record GameProcess(int Id, string Path)
+    {
+        public override string ToString() => $"hl2.exe — PID {Id}";
     }
 }
 
@@ -283,7 +258,6 @@ internal static class NativeLoader
     private const uint PageReadWrite = 0x04;
     private const uint WaitObject0 = 0;
     private const uint WaitTimeout = 0x102;
-    private const uint Infinite = 0xFFFFFFFF;
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr OpenProcess(uint access, bool inheritHandle, int processId);
