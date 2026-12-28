@@ -114,7 +114,16 @@ void Indices::Initialize()
 		// panel
 		get_panel_name = 36;
 
-		// c_usercmd
+		// CUserCmd starts with a pointer-sized vtable entry.
+#ifdef _WIN64
+		command_number = 0x8;
+		viewangles = 0x10;
+		forwardmove = 0x1C;
+		sidemove = 0x20;
+		buttons = 0x28;
+		mousedx = 0x3C;
+		mousedy = 0x40;
+#else
 		command_number = 0x4;
 		viewangles = 0xC;
 		forwardmove = 0x18;
@@ -122,6 +131,7 @@ void Indices::Initialize()
 		buttons = 0x24;
 		mousedx = 0x38;
 		mousedy = 0x3C;
+#endif
 
 		// globals
 		frame_time = 0x10;
