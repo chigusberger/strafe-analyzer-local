@@ -1,4 +1,6 @@
 #include "Interfaces.h"
+
+void LogMessage(const char* message);
 #include "../SDK+/SDK.h"
 
 #include <cmath>
