@@ -1,21 +1,14 @@
 #pragma once
 
 #include <sstream>
+#include <cmath>
 
 #define CHECK_VALID(_v) 0
 #define Assert(_exp) ((void)0)
 
 inline float sqrt2(float sqr)
 {
-	float root = 0;
-
-	__asm
-	{
-		sqrtss xmm0, sqr
-		movss root, xmm0
-	}
-
-	return root;
+	return std::sqrt(sqr);
 }
 
 class Vector
