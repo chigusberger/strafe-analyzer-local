@@ -34,7 +34,7 @@
 
 Скрипт восстанавливает NuGet-зависимости, затем собирает решение через MSBuild.
 
-GitHub Actions собирает Analyzer DLL (Release x64), публикует self-contained Injector (Windows x64) и объединяет их в artifact `StrafeAnalyzerLocal-Windows-x64`. Успешная компиляция не означает, что загрузка DLL и функции анализатора проверены в самой игре. Последняя x64-сборка будет указана после успешного завершения workflow с проверкой PE-заголовков обоих файлов.
+GitHub Actions собирает Analyzer DLL (Release x64), публикует self-contained Injector (Windows x64) и объединяет их в artifact `StrafeAnalyzerLocal-Windows-x64`. Последняя проверенная сборка: workflow run [#59](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52323225104), успешно завершены MSBuild x64, публикация Injector, PE-проверка обоих бинарников и загрузка artifact. Успешная компиляция не означает, что загрузка DLL и функции анализатора проверены в самой игре.
 
 ## Текущее состояние
 
@@ -44,8 +44,9 @@ GitHub Actions собирает Analyzer DLL (Release x64), публикует s
 - [x] Добавлены проверки обязательных интерфейсов перед установкой хуков.
 - [x] Убрана автоматическая отправка команд `sv_cheats 1`, `sv_lan 1` и `retry`.
 - [x] Переключён Injector на обнаружение актуального `cstrike_win64.exe` и проверку PE x64.
-- [ ] Собрать Analyzer DLL для x64 и опубликовать x64 artifact.
-- [ ] Получить и проверить x64-бинарники CS:S, затем реализовать x64-специфичное обнаружение ClientMode и CGlobalVars, vtable slots и layout CUserCmd.
+- [x] Собрать Analyzer DLL для x64 и опубликовать x64 artifact (workflow #59; PE x64 проверен для EXE и DLL).
+- [x] Получить x64-бинарники CS:S и выполнить первичную PE/export/string/RTTI-инвентаризацию (см. [отчёт](docs/x64-binary-analysis.md)).
+- [ ] Реализовать и проверить x64-специфичное обнаружение ClientMode и CGlobalVars, vtable slots и layout CUserCmd.
 - [ ] Завершить аудит сетевых и серверных зависимостей (проверка продолжается; в проверенных группах исходников сетевые API и старый адрес сервера не обнаружены).
 - [x] Реализовать локальные JSON-конфигурации в `%LOCALAPPDATA%\\StrafeAnalyzerLocal\\Config` и добавить кнопки сохранения/загрузки.
 - [x] Добавлен первый вариант x64 Injector: обнаружение уже запущенного `cstrike_win64.exe`, выбор процесса CS:S и явная загрузка x64 DLL.
