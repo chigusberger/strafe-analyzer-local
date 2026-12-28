@@ -170,8 +170,10 @@ bool Interfaces::Initialize()
 
 		char classInfo[256] = {};
 		sprintf_s(classInfo, "ClientClass[%zu]: node=%p name=%p recvTable=%p next=%p id=%d",
-			classCount, clientClass, clientClass->m_pNetworkName, clientClass->m_pRecvTable,
-			clientClass->m_pNext, clientClass->m_ClassID);
+			classCount, static_cast<const void*>(clientClass),
+			static_cast<const void*>(clientClass->m_pNetworkName),
+			static_cast<const void*>(clientClass->m_pRecvTable),
+			static_cast<const void*>(clientClass->m_pNext), clientClass->m_ClassID);
 		LogMessage(classInfo);
 
 		const auto recvTable = clientClass->m_pRecvTable;
@@ -185,8 +187,9 @@ bool Interfaces::Initialize()
 
 			char recvInfo[256] = {};
 			sprintf_s(recvInfo, "RecvTable fields: props=%p count=%d decoder=%p name=%p",
-				recvTable->m_pProps, recvTable->m_nProps, recvTable->m_pDecoder,
-				recvTable->m_pNetTableName);
+				static_cast<const void*>(recvTable->m_pProps), recvTable->m_nProps,
+				static_cast<const void*>(recvTable->m_pDecoder),
+				static_cast<const void*>(recvTable->m_pNetTableName));
 			LogMessage(recvInfo);
 
 			char recvBytes[256] = "RecvTable first 64 bytes:";
