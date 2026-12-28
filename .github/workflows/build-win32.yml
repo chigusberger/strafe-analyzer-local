@@ -33,7 +33,7 @@ jobs:
         with:
           name: StrafeAnalyzer-Release-Win32
           path: |
-            x86/Release/strafe analyzer.dll
-            x86/Release/strafe analyzer.pdb
+            Release/strafe analyzer.dll
+            Release/strafe analyzer.pdb
           if-no-files-found: error
           retention-days: 14
