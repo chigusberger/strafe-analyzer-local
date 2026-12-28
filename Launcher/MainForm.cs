@@ -301,10 +301,10 @@ internal static class NativeLoader
     private static extern bool VirtualFreeEx(IntPtr process, IntPtr address, UIntPtr size, uint freeType);
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CloseHandle(IntPtr handle);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr LoadLibraryW(string fileName);
     [DllImport("kernel32.dll", CharSet = CharSet.Ansi, SetLastError = true)]
     private static extern IntPtr GetModuleHandleA(string moduleName);
+    [DllImport("kernel32.dll", CharSet = CharSet.Ansi, SetLastError = true)]
+    private static extern IntPtr GetProcAddress(IntPtr module, string procedureName);
 
     public static bool LoadLibraryInProcess(int processId, string dllPath)
     {
@@ -325,7 +325,7 @@ internal static class NativeLoader
                 throw new InvalidOperationException("WriteProcessMemory: " + new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()).Message);
 
             var kernel = GetModuleHandleA("kernel32.dll");
-            var loadLibrary = kernel == IntPtr.Zero ? IntPtr.Zero : LoadLibraryW;
+            var loadLibrary = kernel == IntPtr.Zero ? IntPtr.Zero : GetProcAddress(kernel, "LoadLibraryW");
             if (loadLibrary == IntPtr.Zero) throw new InvalidOperationException("Не удалось получить адрес LoadLibraryW.");
             thread = CreateRemoteThread(process, IntPtr.Zero, UIntPtr.Zero, loadLibrary, remoteBuffer, 0, out _);
             if (thread == IntPtr.Zero) throw new InvalidOperationException("CreateRemoteThread: " + new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()).Message);
