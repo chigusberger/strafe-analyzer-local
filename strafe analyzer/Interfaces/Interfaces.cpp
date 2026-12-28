@@ -82,7 +82,7 @@ bool Interfaces::Initialize()
 	input = seek_interface<IInputSystem>("inputsystem.dll", "InputSystemVersion");
 
 	// These interfaces are dereferenced by hooks and feature update paths.
-	if (!client || !ent_list || !engine || !panel || !surface || !input)
+	if (!client || !ent_list || !engine || !panel || !surface || !input || !convar)
 		return false;
 
 #ifdef _WIN64
