@@ -201,7 +201,6 @@
     <ClInclude Include="SDK+\Utils.hpp" />
     <ClInclude Include="Math\vector3d.h" />
     <ClInclude Include="math\VMatrix.h" />
-    <ClInclude Include="Servers.h" />
     <ClInclude Include="zgui\zgui.h" />
     <ClInclude Include="zgui\zgui.hh" />
   </ItemGroup>
