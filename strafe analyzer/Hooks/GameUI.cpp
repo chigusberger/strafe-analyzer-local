@@ -3,25 +3,22 @@
 
 void OnConnectToServer(int ip, int connectionPort, int queryPort)
 {
+	// Legacy server restriction logic intentionally remains disabled for the
+	// local-only fork. The hook is retained to preserve the original ABI point.
 	(void)ip;
 	(void)connectionPort;
 	(void)queryPort;
 }
 
-namespace Hooks
-{
-	namespace GameUI
-	{
 #if defined(_M_X64)
-		void Hook(void* self, const char* game, int IP, int connectionPort, int queryPort)
-		{
-			GameUI_original(static_cast<IGameUI*>(self), game, IP, connectionPort, queryPort);
+void Hooks::GameUI::Hook(IGameUI* self, const char* game, int IP, int connectionPort, int queryPort)
+{
+	GameUI_original(self, game, IP, connectionPort, queryPort);
 #else
-		void __stdcall Hook(const char* game, int IP, int connectionPort, int queryPort)
-		{
-			GameUI_original(Interfaces::gameui, game, IP, connectionPort, queryPort);
+void __stdcall Hooks::GameUI::Hook(const char* game, int IP, int connectionPort, int queryPort)
+{
+	GameUI_original(Interfaces::gameui, game, IP, connectionPort, queryPort);
 #endif
-			OnConnectToServer(IP, connectionPort, queryPort);
-		}
-	}
+
+	OnConnectToServer(IP, connectionPort, queryPort);
 }
