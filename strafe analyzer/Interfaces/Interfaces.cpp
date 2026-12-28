@@ -37,11 +37,11 @@ bool Interfaces::Initialize()
 		return false;
 
 	clientmode = **reinterpret_cast<IClientMode***>(
-		reinterpret_cast<DWORD_PTR>(client_vtable[10]) + 0x5);
+		static_cast<DWORD_PTR>(client_vtable[10]) + 0x5);
 	if (!clientmode)
 		return false;
 
-	const auto init_address = reinterpret_cast<DWORD_PTR>(client_vtable[0]);
+	const auto init_address = static_cast<DWORD_PTR>(client_vtable[0]);
 	if (!init_address)
 		return false;
 
