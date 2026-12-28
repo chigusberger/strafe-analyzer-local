@@ -95,12 +95,10 @@ class IBaseClientDLL {
 public:
 	ClientClass* get_client_classes() {
 #ifdef _WIN64
-		// GetAllClasses returns a native process pointer in RAX on this build.
-		using original_fn = ClientClass* (__fastcall*)(IBaseClientDLL*);
-		const auto vtable = *reinterpret_cast<uintptr_t**>(this);
-		if (!vtable || !vtable[Indices::get_client_classes])
-			return nullptr;
-		return reinterpret_cast<original_fn>(vtable[Indices::get_client_classes])(this);
+		// The runtime return value was observed, but the ClientClass/RecvProp
+		// layouts and callback ABI are not fully proven. Do not expose a traversal
+		// entry point on x64 until those layouts are independently validated.
+		return nullptr;
 #else
 		using original_fn = ClientClass * (__thiscall*)(IBaseClientDLL*);
 		return (*reinterpret_cast<original_fn**>(this))[Indices::get_client_classes](this);
