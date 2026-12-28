@@ -1,7 +1,7 @@
 #include "hooks.h"
 
 #if defined(_M_X64)
-void Hooks::LockCursor::Hook(ISurface* self)
+void Hooks::LockCursor::Hook(void* self)
 {
 	if (game_engine == ENGINE_CSGO && menu_open)
 	{
@@ -9,7 +9,7 @@ void Hooks::LockCursor::Hook(ISurface* self)
 		return;
 	}
 
-	LockCursor_original(self);
+	LockCursor_original(static_cast<ISurface*>(self));
 }
 #else
 void __stdcall Hooks::LockCursor::Hook()
