@@ -227,6 +227,14 @@ The exact x64 VGUI modules were extracted from the supplied bin.zip and independ
 
 Both modules are confirmed AMD64 PE32+ images from the supplied installation. The current source still carries legacy x86-derived VGUI indices (IPanel::PaintTraverse = 41, ISurface::LockCursor = 61) and x64 callbacks with explicit object pointers. Neither the indices nor the precise method prototypes have yet been established against these x64 VGUI vtables. No VGUI hook should be enabled on this basis.
 
-### Required next input
+### Static VGUI analysis from supplied binaries (2026-12-29)
 
-To complete the VGUI part of static analysis, import the extracted vgui2.dll and vguimatsurface.dll into the existing Ghidra project, run analysis with defaults, and export each program as Ghidra XML plus its corresponding bytes file. The exports must retain the actual module image base and memory map. These two module exports, rather than more screenshots of the client module, are the next necessary user-provided artifact. Once available, locate the interface vftables and map candidate method slots by disassembly and call-site use. Runtime validation will still be needed before enabling hooks.
+The requested Ghidra XML and matching bytes exports have now been supplied for both modules, and the original PE files are also available for independent inspection. The exports identify the actual x64 build paths and preserve the module image base and memory map.
+
+The raw binaries confirm the interface registration strings:
+- `vgui2.dll`: `VGUI_Panel009` at file offset `0x5C5B8`, `VGUI_Surface030` at `0x5B918`, `VGUI_Input005` at `0x57770`, `VGUI_Scheme010` at `0x5A328`.
+- `vguimatsurface.dll`: `VGUI_Surface030` at `0xC4260`, `VGUI_Panel009` at `0xC7140`, and `VGUI_InputInternal001` at `0xC5078`.
+
+The RTTI strings also confirm the relevant implementation classes exist: `VPanel`, `VPanelWrapper`, `CWin32Surface` in `vgui2.dll`, and `CMatSystemSurface`, `CMatEmbeddedPanel`, `IClientPanel` in `vguimatsurface.dll`. This identifies the likely implementation families but does not, by itself, establish the exact live interface object, vtable address, slot number, or hook prototype.
+
+The XML export contains mostly auto-generated `FUN_...` function labels and does not preserve interface method names. The next static pass therefore needs to correlate RTTI Complete Object Locators and vftables with the factory registration objects, then trace calls through the concrete implementations. Until those correlations are complete, the legacy indices `IPanel::PaintTraverse = 41` and `ISurface::LockCursor = 61` remain unverified and must stay disabled. No additional user-provided module export is required at this stage.
