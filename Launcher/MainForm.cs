@@ -24,7 +24,10 @@ internal sealed class MainForm : Form
 
     public MainForm()
     {
-        Text = "Strafe Analyzer Local";
+        Text = "spicy's strafe analyzer — local";
+        BackColor = Color.FromArgb(8, 12, 19);
+        ForeColor = Color.FromArgb(190, 205, 220);
+        Font = new Font("Segoe UI", 9F);
         MinimumSize = new Size(720, 480);
         Size = new Size(840, 570);
         StartPosition = FormStartPosition.CenterScreen;
@@ -59,17 +62,25 @@ internal sealed class MainForm : Form
         layout.Controls.Add(processPicker, 1, 3);
         layout.Controls.Add(refreshButton, 2, 3);
 
-        layout.Controls.Add(injectButton, 0, 4);
+        layout.Controls.Add(autoInject, 0, 4);
+        layout.SetColumnSpan(autoInject, 3);
+        layout.Controls.Add(insecureAck, 0, 5);
+        layout.SetColumnSpan(insecureAck, 3);
+        layout.Controls.Add(injectButton, 0, 6);
         layout.SetColumnSpan(injectButton, 3);
-        layout.Controls.Add(new Label { Text = "Состояние:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 5);
-        layout.Controls.Add(status, 1, 5);
+        layout.Controls.Add(new Label { Text = "Состояние:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 7);
+        layout.Controls.Add(status, 1, 7);
         layout.SetColumnSpan(status, 2);
 
         var logLabel = new Label { Text = "Журнал", AutoSize = true, Padding = new Padding(0, 10, 0, 4) };
-        layout.Controls.Add(logLabel, 0, 6);
+        layout.Controls.Add(logLabel, 0, 8);
         layout.SetColumnSpan(logLabel, 3);
-        layout.Controls.Add(log, 0, 7);
+        layout.Controls.Add(log, 0, 9);
         layout.SetColumnSpan(log, 3);
+        layout.RowCount = 10;
+        layout.RowStyles.Clear();
+        for (var i = 0; i < 9; i++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(layout);
 
         browseGameButton.Click += (_, _) => BrowseGame();
@@ -189,8 +200,20 @@ internal sealed class MainForm : Form
         processPicker.EndUpdate();
 
         if (matches.Count == 0)
-            status.Text = "CS:S не обнаружена. Запусти игру вручную с -insecure.";
+            status.Text = "Ожидание CS:S. Запусти игру с -insecure.";
         UpdateControls();
+
+        if (autoInject.Checked && insecureAck.Checked && matches.Count > 0)
+        {
+            var candidate = matches.FirstOrDefault(p => !loadedPids.Contains(p.Id) && !autoAttemptedPids.Contains(p.Id));
+            if (candidate is not null)
+            {
+                autoAttemptedPids.Add(candidate.Id);
+                processPicker.SelectedItem = candidate;
+                Log($"Автообнаружение CS:S (PID {candidate.Id}); начинаю загрузку.");
+                InjectAnalyzer();
+            }
+        }
     }
 
     private GameProcess? SelectedGame => processPicker.SelectedItem as GameProcess;
