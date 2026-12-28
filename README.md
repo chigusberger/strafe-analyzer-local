@@ -34,7 +34,7 @@
 
 Скрипт восстанавливает NuGet-зависимости, затем собирает решение через MSBuild.
 
-GitHub Actions собирает Analyzer DLL (Release Win32), публикует self-contained Injector (Windows x64) и объединяет их в artifact `StrafeAnalyzerLocal-Windows-x64`. Успешная компиляция не означает, что загрузка DLL и функции анализатора проверены в самой игре. Последняя успешная сборка Injector и DLL: [workflow run №34](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52320530973), commit `1be38d07c8c3742739dcca8221a2d86a81fbfc56`.
+GitHub Actions собирает Analyzer DLL (Release x64), публикует self-contained Injector (Windows x64) и объединяет их в artifact `StrafeAnalyzerLocal-Windows-x64`. Успешная компиляция не означает, что загрузка DLL и функции анализатора проверены в самой игре. Последняя успешная сборка Injector и DLL: последняя успешная x64-сборка будет указана после завершения нового workflow.
 
 ## Текущее состояние
 
@@ -43,20 +43,20 @@ GitHub Actions собирает Analyzer DLL (Release Win32), публикует
 - [x] Добавлена автоматическая сборка Windows Release x64.
 - [x] Добавлены проверки обязательных интерфейсов перед установкой хуков.
 - [x] Убрана автоматическая отправка команд `sv_cheats 1`, `sv_lan 1` и `retry`.
-- [x] Исправлено определение CS:S по пути установки игры (CS:S использует `hl2.exe`).
-- [x] Подтвердить успешную CI-сборку исходной DLL (GitHub Actions, Release x86; artifact опубликован).
+- [x] Переключён Injector на обнаружение актуального `cstrike_win64.exe` и проверку PE x64.
+- [ ] Собрать Analyzer DLL для x64 и опубликовать x64 artifact.
 - [ ] Завершить аудит сетевых и серверных зависимостей (проверка продолжается; в проверенных группах исходников сетевые API и старый адрес сервера не обнаружены).
 - [x] Реализовать локальные JSON-конфигурации в `%LOCALAPPDATA%\\StrafeAnalyzerLocal\\Config` и добавить кнопки сохранения/загрузки.
-- [x] Добавлен первый вариант Injector: обнаружение уже запущенного `hl2.exe`, выбор процесса CS:S и явная загрузка x86 DLL.
+- [x] Добавлен первый вариант x64 Injector: обнаружение уже запущенного `cstrike_win64.exe`, выбор процесса CS:S и явная загрузка x64 DLL.
 - [ ] Проверить Injector и загрузку DLL на реальной установке CS:S.
-- [ ] Проверить Sync Trainer и Show Keys в CS:S.
+- [ ] Проверить Sync Trainer и Show Keys в CS:S x64.
 - [ ] Подготовить релизный комплект.
 
 ## Использование Injector (предварительная версия)
 
-1. Скачайте artifact `StrafeAnalyzerLocal-Windows-x86` из успешного GitHub Actions run и распакуйте архив в отдельную папку.
+1. Скачайте artifact `StrafeAnalyzerLocal-Windows-x64` из успешного GitHub Actions run и распакуйте архив в отдельную папку.
 2. Самостоятельно запустите Counter-Strike: Source обычным способом с параметром запуска `-insecure`.
-3. Запустите `StrafeAnalyzerLauncher.exe`.
+3. Запустите `StrafeAnalyzerInjector.exe`.
 4. Укажите `cstrike_win64.exe` из актуальной установки Counter-Strike: Source (рядом должна находиться папка `cstrike`).
 5. Укажите `strafe analyzer.dll`, входящую в тот же artifact.
 6. Выберите обнаруженный процесс CS:S в списке и нажмите **«Загрузить Analyzer DLL»**.
