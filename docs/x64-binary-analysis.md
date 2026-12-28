@@ -214,3 +214,19 @@ A further disassembly of the initializer at `0x1801F4A23` shows it writes the ta
 The global at `0x1805F7C98` is pointer-initialized through PE relocations and its on-disk bytes cannot identify the runtime pointee. The separate global at `0x1805B1280` contains an on-disk pointer to `0x1805B1630`, but that is not sufficient to label it `CGlobalVars` either. Previous wording suggesting that the candidate globals pointer or slot-21 wrapper had been semantically validated should be treated as superseded by this stricter assessment.
 
 **Current decision:** keep x64 hooks disabled. The next static task is to resolve the COL/vftable identity around `0x180479EE8`, then follow the wrapper's global object and slot-238 target. Separately, the x64 `CUserCmd` offsets and VGUI hook slots remain unverified.
+
+
+## VGUI x64 module inventory and next required analysis input (2026-12-28)
+
+The exact x64 VGUI modules were extracted from the supplied bin.zip and independently fingerprinted:
+
+| Module | Image base | SizeOfImage | SHA-256 |
+|---|---:|---:|---|
+| vgui2.dll | 0x180000000 | 0x95000 | aeb4842f13f3b65d4b360704f65f26f73329a6d857edff395a383ca74f35f25c |
+| vguimatsurface.dll | 0x180000000 | 0x14A000 | f5a6a0344b06a1cc40aa9a9ad43105655a94147708682ada769e85258b55ec87 |
+
+Both modules are confirmed AMD64 PE32+ images from the supplied installation. The current source still carries legacy x86-derived VGUI indices (IPanel::PaintTraverse = 41, ISurface::LockCursor = 61) and x64 callbacks with explicit object pointers. Neither the indices nor the precise method prototypes have yet been established against these x64 VGUI vtables. No VGUI hook should be enabled on this basis.
+
+### Required next input
+
+To complete the VGUI part of static analysis, import the extracted vgui2.dll and vguimatsurface.dll into the existing Ghidra project, run analysis with defaults, and export each program as Ghidra XML plus its corresponding bytes file. The exports must retain the actual module image base and memory map. These two module exports, rather than more screenshots of the client module, are the next necessary user-provided artifact. Once available, locate the interface vftables and map candidate method slots by disassembly and call-site use. Runtime validation will still be needed before enabling hooks.
