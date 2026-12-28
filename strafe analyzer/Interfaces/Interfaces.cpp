@@ -3,10 +3,7 @@
 
 #include <cmath>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
-
-void LogMessage(const char* message);
 
 IBaseClientDLL* Interfaces::client = nullptr;
 IVEngineClient* Interfaces::engine = nullptr;
@@ -155,81 +152,12 @@ bool Interfaces::Initialize()
 	}
 	LogMessage("CGlobalVars pointer and timing fields validated.");
 
-	// Validate the client-class/RecvTable chain before Netvars traverses it.
-	// A bad interface slot or mismatched binary must fail initialization,
-	// rather than dereferencing an arbitrary address from the game process.
-	auto clientClass = client->get_client_classes();
-	size_t classCount = 0;
-	for (; clientClass && classCount < 1024; ++classCount)
-	{
-		if (!IsReadableRange(clientClass, sizeof(ClientClass)))
-		{
-			LogMessage("ClientClass node is not readable.");
-			return false;
-		}
+	// The native x64 ClientClass/RecvProp ABI is not fully proven yet.
+	// Do not walk legacy netvar structures or install hooks until their
+	// field offsets and callback consumers have been validated independently.
+	LogMessage("x64 runtime hooks are disabled pending full ClientClass/RecvProp ABI validation.");
+	return false;
 
-		char classInfo[256] = {};
-		sprintf_s(classInfo, "ClientClass[%zu]: node=%p name=%p recvTable=%p next=%p id=%d",
-			classCount, static_cast<const void*>(clientClass),
-			static_cast<const void*>(clientClass->m_pNetworkName),
-			static_cast<const void*>(clientClass->m_pRecvTable),
-			static_cast<const void*>(clientClass->m_pNext), clientClass->m_ClassID);
-		LogMessage(classInfo);
-
-		const auto recvTable = clientClass->m_pRecvTable;
-		if (recvTable)
-		{
-			if (!IsReadableRange(recvTable, sizeof(RecvTable)))
-			{
-				LogMessage("RecvTable pointer is not readable.");
-				return false;
-			}
-
-			char recvInfo[256] = {};
-			sprintf_s(recvInfo, "RecvTable fields: props=%p count=%d decoder=%p name=%p",
-				static_cast<const void*>(recvTable->m_pProps), recvTable->m_nProps,
-				static_cast<const void*>(recvTable->m_pDecoder),
-				static_cast<const void*>(recvTable->m_pNetTableName));
-			LogMessage(recvInfo);
-
-			char recvBytes[256] = "RecvTable first 64 bytes:";
-			size_t used = strlen(recvBytes);
-			const auto rawTable = reinterpret_cast<const uint8_t*>(recvTable);
-			for (size_t byte = 0; byte < 64 && used + 4 < sizeof(recvBytes); ++byte)
-				used += static_cast<size_t>(sprintf_s(recvBytes + used, sizeof(recvBytes) - used,
-					" %02X", rawTable[byte]));
-			LogMessage(recvBytes);
-
-			if (recvTable->m_nProps < 0 || recvTable->m_nProps > 4096)
-			{
-				LogMessage("RecvTable count does not match the legacy layout; x64 netvar traversal is blocked.");
-				return false;
-			}
-
-			if (recvTable->m_nProps > 0 &&
-				(!recvTable->m_pProps || !IsReadableRange(
-					recvTable->m_pProps, sizeof(RecvProp) * static_cast<size_t>(recvTable->m_nProps))))
-			{
-				LogMessage("RecvProp array pointer/size failed validation.");
-				return false;
-			}
-
-			if (recvTable->m_pNetTableName &&
-				!IsReadableRange(recvTable->m_pNetTableName, 1))
-			{
-				LogMessage("RecvTable name pointer is not readable.");
-				return false;
-			}
-		}
-
-		clientClass = clientClass->m_pNext;
-	}
-	if (clientClass || classCount == 0 || classCount >= 1024)
-	{
-		LogMessage("ClientClass chain is empty, unterminated or exceeds the safety limit.");
-		return false;
-	}
-	LogMessage("ClientClass and RecvTable chain validated.");
 #else
 	const auto client_vtable = *reinterpret_cast<uintptr_t**>(client);
 	if (!client_vtable || !client_vtable[10])
