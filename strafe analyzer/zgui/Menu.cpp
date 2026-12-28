@@ -7,6 +7,7 @@
 #include "../analyzer/AnalyzerEnums.h"
 
 #include "../Servers.h"
+#include "../config.h"
 
 c_menu g_menu;
 
@@ -16,6 +17,13 @@ c_menu g_menu;
 /// <param name="game"></param>
 void c_menu::Render(std::string game)
 {
+	static bool config_loaded = false;
+	if (!config_loaded)
+	{
+		g_config.load("default");
+		config_loaded = true;
+	}
+
 	zgui::poll_input(game.c_str());
 	if (zgui::begin_window("spicy's strafe analyzer", { 615, 357 }, render::moon_font, zgui::zgui_window_flags_none))
 	{
@@ -306,7 +314,6 @@ void c_menu::MiscTab()
 	zgui::begin_groupbox("", { 260, 320 });
 	{
 		zgui::checkbox("Scroll graph #ScrollGraph", g_menu.scrollgraph.enabled);
-
 		zgui::checkbox("Velocity graph #VelocityGraph", g_menu.velocitygraph.enabled);
 	}
 	zgui::end_groupbox();
@@ -314,7 +321,11 @@ void c_menu::MiscTab()
 	zgui::next_column(270, 0);
 	zgui::begin_groupbox("", { 260, 320 }, 0);
 	{
-
+		zgui::text("Local configuration");
+		if (zgui::button("Save settings #SaveLocalConfig", { 180, 28 }))
+			g_config.save("default");
+		if (zgui::button("Load settings #LoadLocalConfig", { 180, 28 }))
+			g_config.load("default");
 	}
 	zgui::end_groupbox();
 }
