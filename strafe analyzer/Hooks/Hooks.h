@@ -46,14 +46,4 @@ namespace Hooks
 #endif
 	}
 
-	namespace GameUI
-	{
-		using GameUI_fn = void(__thiscall*)(IGameUI*, const char*, int, int, int);
-		inline GameUI_fn GameUI_original = nullptr;
-#if defined(_M_X64)
-		void Hook(IGameUI* self, const char* game, int IP, int connectionPort, int queryPort);
-#else
-		void __stdcall Hook(const char* game, int IP, int connectionPort, int queryPort);
-#endif
-	};
 }
