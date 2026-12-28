@@ -9,14 +9,14 @@ public:
 	void save(const std::string name);
 	void refresh();
 
-	struct 
+	struct
 	{
 		bool unhook = false;
 		std::vector<std::string> config_list = { "default" };
-		std::string config_name;
+		std::string config_name = "default";
 		int config_id = 0;
 	} csettings;
 
-	std::string directory_path = "C:/StrafeAnalyzer/Config";
+	std::string directory_path;
 };
 extern c_config g_config;
