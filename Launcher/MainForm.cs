@@ -363,11 +363,8 @@ internal static class NativeLoader
                 throw new TimeoutException("CS:S не завершила LoadLibraryW за 15 секунд. Буфер пути оставлен в целевом процессе до его завершения, чтобы не повредить работающий поток.");
             else
                 throw new InvalidOperationException("Ожидание потока завершилось ошибкой: " + wait);
-            if (!GetExitCodeThread(thread, out var threadExitCode) || threadExitCode == 0)
-                throw new InvalidOperationException("LoadLibraryW завершилась с ошибкой.");
-
-            // GetExitCodeThread exposes only a 32-bit DWORD. Do not interpret it
-            // as an HMODULE in a 64-bit process; verify the full module path instead.
+            // GetExitCodeThread exposes only a 32-bit DWORD, which cannot represent
+            // an x64 HMODULE reliably. Verify the full module path instead.
             var deadline = DateTime.UtcNow.AddSeconds(5);
             while (DateTime.UtcNow < deadline)
             {
