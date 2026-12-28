@@ -294,3 +294,31 @@ Both legacy VGUI hook assumptions are now explicitly rejected for this runtime b
 - `ISurface::LockCursor = 61`: statically disassembled stub that clears `ECX` and dispatches to a shared global routine; not a normal `LockCursor` member target; disabled.
 
 No VGUI replacement index is guessed. The x64 fail-closed guard remains in place and no hooks are installed.
+
+
+## Runtime executable-allocation classification from build #169 (2026-12-29)
+
+A second user-provided runtime capture records the allocation metadata for executable interface-vtable entries. The addresses are process-specific (ASLR) and should be compared by module/RVA and allocation class, not by absolute address.
+
+The important result is that several vtable entries are executable but are **not backed by a PE image**:
+
+| Interface | Slot | Runtime target | Allocation base | Type / protection |
+|---|---:|---:|---:|---|
+| `VClient` | 36 | private executable address | `0x000001F66FD40000` | `MEM_PRIVATE`, `0x40` |
+| `VEngineClient` | 10 | private executable address | `0x000001F66FD40000` | `MEM_PRIVATE`, `0x40` |
+| `VGUI_Panel` | 41 | private executable address | `0x000001F66FD40000` | `MEM_PRIVATE`, `0x40` |
+
+The shared allocation base is notable: these entries may be generated dispatch/thunk code or another runtime-generated executable region. The log does not include the bytes at those addresses, so their exact purpose cannot yet be identified. They must not be treated as ordinary methods belonging to `client.dll`, `engine.dll`, or `vgui2.dll`, and must not be hooked by assuming the legacy interface method signature.
+
+By contrast, the other sampled entries in the three interface tables resolve into the expected PE images:
+- `VClient` entries mostly resolve into the running `client.dll` image.
+- `VEngineClient` entries mostly resolve into `engine.dll`.
+- `VGUI_Panel` entries mostly resolve into `vgui2.dll`.
+- `VGUI_Surface` slot 61 resolves into `vguimatsurface.dll + 0x139A0`, but the previous disassembly already showed that this target clears `ECX` and tail-dispatches through a shared routine. It is not validated as `LockCursor`.
+- The `InputSystem` entries resolve into `inputsystem.dll`.
+
+The capture also confirms that the resolver's safe-mode behavior is working as intended: it logs the interface metadata, reports that the x64 ABI is incomplete, installs no hooks, and unloads the analyzer DLL. There is no crash or evidence of hook execution in this log.
+
+### Consequence for further work
+
+Do not enable `VClient` slot 36, `VEngineClient` slot 10, or `VGUI_Panel` slot 41. The next useful evidence would be a small read-only byte dump around each private executable target (for example, 32 bytes before and 64 bytes after), plus `VirtualQuery` region metadata and the containing allocation's first page. Disassemble those bytes as x86-64 and determine whether they are stable forwarding thunks, instrumentation stubs, or something else. This should be done without patching or invoking the targets. The current fail-closed guard remains mandatory.
