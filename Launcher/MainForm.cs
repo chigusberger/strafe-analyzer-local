@@ -15,6 +15,9 @@ internal sealed class MainForm : Form
     private readonly Button browseGameButton = new() { Text = "Обзор…", AutoSize = true };
     private readonly Button browseDllButton = new() { Text = "Обзор…", AutoSize = true };
     private readonly Button refreshButton = new() { Text = "Обновить список", AutoSize = true };
+    private readonly CheckBox autoInject = new() { Text = "Автоматически загружать DLL при запуске CS:S", AutoSize = true };
+    private readonly CheckBox insecureAck = new() { Text = "Подтверждаю: игра запущена с -insecure и используется только локальная/LAN-сессия", AutoSize = true }; 
+    private readonly HashSet<int> autoAttemptedPids = new();
     private readonly TextBox log = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill };
     private readonly System.Windows.Forms.Timer monitor = new() { Interval = 1500 };
     private readonly HashSet<int> loadedPids = new();
@@ -74,6 +77,8 @@ internal sealed class MainForm : Form
         refreshButton.Click += (_, _) => RefreshProcesses();
         injectButton.Click += (_, _) => InjectAnalyzer();
         processPicker.SelectedIndexChanged += (_, _) => UpdateControls();
+        autoInject.CheckedChanged += (_, _) => { SavePaths(); UpdateControls(); };
+        insecureAck.CheckedChanged += (_, _) => { SavePaths(); UpdateControls(); };
         monitor.Tick += (_, _) => RefreshProcesses();
         RestorePaths();
         RefreshProcesses();
@@ -92,6 +97,8 @@ internal sealed class MainForm : Form
             var lines = File.ReadAllLines(SettingsPath);
             if (lines.Length > 0 && File.Exists(lines[0])) gamePath.Text = lines[0];
             if (lines.Length > 1 && File.Exists(lines[1])) dllPath.Text = lines[1];
+            if (lines.Length > 2) autoInject.Checked = lines[2] == "1";
+            if (lines.Length > 3) insecureAck.Checked = lines[3] == "1";
         }
         catch (Exception ex) { Log("Не удалось прочитать настройки: " + ex.Message); }
     }
@@ -101,7 +108,7 @@ internal sealed class MainForm : Form
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllLines(SettingsPath, new[] { gamePath.Text, dllPath.Text });
+            File.WriteAllLines(SettingsPath, new[] { gamePath.Text, dllPath.Text, autoInject.Checked ? "1" : "0", insecureAck.Checked ? "1" : "0" });
         }
         catch (Exception ex) { Log("Не удалось сохранить настройки: " + ex.Message); }
     }
@@ -172,6 +179,7 @@ internal sealed class MainForm : Form
 
         var activePids = matches.Select(p => p.Id).ToHashSet();
         loadedPids.RemoveWhere(pid => !activePids.Contains(pid));
+        autoAttemptedPids.RemoveWhere(pid => !activePids.Contains(pid));
 
         processPicker.BeginUpdate();
         processPicker.Items.Clear();
@@ -193,7 +201,9 @@ internal sealed class MainForm : Form
         var dllSelected = File.Exists(dllPath.Text);
         var processSelected = SelectedGame is not null;
         var alreadyLoaded = processSelected && loadedPids.Contains(SelectedGame!.Id);
-        injectButton.Enabled = gameSelected && dllSelected && processSelected && !alreadyLoaded;
+        injectButton.Enabled = gameSelected && dllSelected && processSelected && !alreadyLoaded && insecureAck.Checked;
+        autoInject.Enabled = gameSelected && dllSelected;
+        insecureAck.Enabled = gameSelected && dllSelected;
         if (alreadyLoaded)
             status.Text = $"Analyzer DLL уже загружена в CS:S (PID {SelectedGame!.Id}).";
         else if (processSelected)
@@ -204,7 +214,9 @@ internal sealed class MainForm : Form
     {
         try
         {
-            var selected = SelectedGame ?? throw new InvalidOperationException("Сначала запустите CS:S вручную и обновите список процессов.");
+            if (!insecureAck.Checked)
+                throw new InvalidOperationException("Подтверди запуск CS:S с -insecure и использование только локальной/LAN-сессии.");
+            var selected = SelectedGame ?? throw new InvalidOperationException("Сначала запусти CS:S и обнови список процессов.");
             if (!File.Exists(dllPath.Text)) throw new FileNotFoundException("Analyzer DLL не найдена.");
             ValidateX64Dll(dllPath.Text);
 
