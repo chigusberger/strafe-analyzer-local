@@ -71,9 +71,8 @@ The x64 callback declarations and trampoline calls have now been split from the 
 - `IClientMode::CreateMove` — explicit object pointer, sample time, and `CUserCmd*`.
 - `IPanel::PaintTraverse` — explicit panel interface pointer and three method arguments.
 - `ISurface::LockCursor` — explicit surface pointer.
-- `IGameUI::OnConnectToServer` — explicit game UI pointer and four method arguments.
 
-The CreateMove hook now preserves the original method's boolean return value and calls the original only once when the command is null/invalid. PaintTraverse also now stops after handling the matching panel instead of falling through into the next switch case. These are source-level ABI/control-flow corrections; they do not prove that the selected vtable indices or the actual target functions are correct for this game build. The Sync Trainer history cap was also corrected: its previous subtraction-based trimming loop had a negative loop bound and never discarded old entries; the updated implementation safely trims to the configured count and guards an empty tick history. The fail-closed initialization guard remains enabled.
+The CreateMove hook now preserves the original method's boolean return value and calls the original only once when the command is null/invalid. PaintTraverse also now stops after handling the matching panel instead of falling through into the next switch case. The obsolete GameUI connection hook was subsequently removed together with the server-browser tab and `Servers.h` dependency. The remaining three callbacks are source-level ABI/control-flow corrections; they do not prove that the selected vtable indices or the actual target functions are correct for this game build. The Sync Trainer history cap was also corrected: its previous subtraction-based trimming loop had a negative loop bound and never discarded old entries; the updated implementation safely trims to the configured count and guards an empty tick history. The fail-closed initialization guard remains enabled.
 
 ## Next engineering steps
 
