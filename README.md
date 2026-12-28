@@ -2,7 +2,7 @@
 
 Локальная производная версия Strafe Analyzer для тренировок в Counter-Strike: Source.
 
-> **Статус: разработка.** Ветка `develop` содержит первый вариант локального Injector x64 и CI-сборку DLL. Проверка запуска и загрузки DLL на реальной установке CS:S x64 ещё не выполнена. x64 DLL пока намеренно прекращает инициализацию до проверки интерфейсов, сигнатур и смещений по бинарникам текущей игры. Не используйте текущий x64-артефакт как функциональный релиз.
+> **Статус: исследовательская x64-сборка.** Загрузчик и обнаружение интерфейсов проверены по журналу реального запуска, однако после установки хуков игра завершалась аварийно. Поэтому текущая ветка снова работает в безопасном режиме: x64 DLL не устанавливает хуки, пока не подтверждены ABI `ClientClass`, `RecvProp`, netvars и callback-сигнатуры. Это предотвращает повторный вылет, но функции анализатора временно не активны.
 
 ## Цель проекта
 
@@ -34,7 +34,7 @@
 
 Скрипт восстанавливает NuGet-зависимости, затем собирает решение через MSBuild.
 
-GitHub Actions собирает Analyzer DLL (Release x64), публикует self-contained Injector (Windows x64) и объединяет их в artifact `StrafeAnalyzerLocal-Windows-x64`. Последняя проверенная сборка: workflow run [#111](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52347118590) для HEAD ветки `develop` на commit `05203f097b537cfbc35137a1075cdda8d77bf7df`; успешно завершены NuGet restore, MSBuild Analyzer Release x64, публикация Injector и загрузка artifact. Это подтверждает сборку и упаковку, но не runtime-совместимость с игрой. Успешная компиляция не означает, что загрузка DLL и функции анализатора проверены в самой игре.
+GitHub Actions собирает Analyzer DLL (Release x64), публикует self-contained Injector (Windows x64) и объединяет их в artifact `StrafeAnalyzerLocal-Windows-x64`. Последняя проверенная сборка: workflow run [#134](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52358747037) для commit `39c51d89b45172316f587cb0316fb5348e62a03c` (следующие защитные изменения ожидают отдельной CI-сборки); успешно завершены NuGet restore, MSBuild Analyzer Release x64, публикация Injector и загрузка artifact. Это подтверждает сборку и упаковку, но не runtime-совместимость с игрой. Успешная компиляция не означает, что загрузка DLL и функции анализатора проверены в самой игре.
 
 ## Текущее состояние
 
@@ -46,11 +46,13 @@ GitHub Actions собирает Analyzer DLL (Release x64), публикует s
 - [x] Переключён Injector на обнаружение актуального `cstrike_win64.exe` и проверку PE x64.
 - [x] Собрать Analyzer DLL для x64 и опубликовать x64 artifact (workflow #59; PE x64 проверен для EXE и DLL).
 - [x] Получить x64-бинарники CS:S и выполнить первичную PE/export/string/RTTI-инвентаризацию (см. [отчёт](docs/x64-binary-analysis.md)).
-- [ ] Реализовать и проверить x64-специфичное обнаружение ClientMode и CGlobalVars, vtable slots и layout CUserCmd.
+- [x] По журналу реального запуска подтверждены PE fingerprint, адрес ClientMode/CreateMove, CGlobalVars, `GetAllClasses` и цепочка из 200 ClientClass.
+- [ ] Проверить x64 layout `RecvProp`, рекурсивных RecvTable и netvar callback; проверить реальные сигнатуры хуков и методы Entity.
 - [x] Удалён жёстко заданный список разрешённых удалённых серверов; Analyzer больше не зависит от `Servers.h` и `serverbrowser.dll` для запуска.
 - [x] Реализовать локальные JSON-конфигурации в `%LOCALAPPDATA%\\StrafeAnalyzerLocal\\Config` и добавить кнопки сохранения/загрузки.
 - [x] Добавлен первый вариант x64 Injector: обнаружение уже запущенного `cstrike_win64.exe`, выбор процесса CS:S и явная загрузка x64 DLL.
-- [ ] Проверить Injector и загрузку DLL на реальной установке CS:S x64.
+- [x] Проверить загрузку DLL и инициализацию хуков по пользовательскому журналу; выявлен вылет после установки хуков.
+- [ ] Повторно включить хуки только после отдельной ABI-валидации всех используемых структур и vtable методов.
 - [ ] Проверить Sync Trainer и Show Keys в CS:S x64.
 - [ ] Подготовить релизный комплект.
 
