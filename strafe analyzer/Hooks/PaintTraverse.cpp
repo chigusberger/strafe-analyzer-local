@@ -16,9 +16,9 @@
 #include "../Analyzer/Features/VelocityGraph.h"
 
 #if defined(_M_X64)
-void Hooks::PaintTraverse::Hook(IPanel* self, unsigned int panel, bool force_repaint, bool allow_force)
+void Hooks::PaintTraverse::Hook(void* self, unsigned int panel, bool force_repaint, bool allow_force)
 {
-	PaintTraverse_original(self, panel, force_repaint, allow_force);
+	PaintTraverse_original(static_cast<IPanel*>(self), panel, force_repaint, allow_force);
 #else
 void __stdcall Hooks::PaintTraverse::Hook(unsigned int panel, bool force_repaint, bool allow_force)
 {
