@@ -297,6 +297,7 @@ internal static class NativeLoader
 
         IntPtr remoteBuffer = IntPtr.Zero;
         IntPtr thread = IntPtr.Zero;
+        var remoteThreadFinished = false;
         try
         {
             var bytes = Encoding.Unicode.GetBytes(dllPath + "\0");
@@ -305,15 +306,31 @@ internal static class NativeLoader
             if (!WriteProcessMemory(process, remoteBuffer, bytes, (UIntPtr)bytes.Length, out var written) || written.ToUInt64() != (ulong)bytes.Length)
                 throw new InvalidOperationException("WriteProcessMemory: " + new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()).Message);
 
-            var kernel = GetModuleHandleA("kernel32.dll");
-            var loadLibrary = kernel == IntPtr.Zero ? IntPtr.Zero : GetProcAddress(kernel, "LoadLibraryW");
-            if (loadLibrary == IntPtr.Zero) throw new InvalidOperationException("Не удалось получить адрес LoadLibraryW.");
-            thread = CreateRemoteThread(process, IntPtr.Zero, UIntPtr.Zero, loadLibrary, remoteBuffer, 0, out _);
+            var localKernel = GetModuleHandleA("kernel32.dll");
+            var localLoadLibrary = localKernel == IntPtr.Zero ? IntPtr.Zero : GetProcAddress(localKernel, "LoadLibraryW");
+            if (localKernel == IntPtr.Zero || localLoadLibrary == IntPtr.Zero)
+                throw new InvalidOperationException("Не удалось получить адрес LoadLibraryW.");
+
+            // Resolve the function by RVA against the target process's kernel32 base.
+            // This avoids assuming that the local and remote module bases are identical.
+            var remoteKernel = Process.GetProcessById(processId).Modules
+                .Cast<ProcessModule>()
+                .FirstOrDefault(m => m.ModuleName.Equals("kernel32.dll", StringComparison.OrdinalIgnoreCase));
+            if (remoteKernel is null)
+                throw new InvalidOperationException("В целевом процессе не найден kernel32.dll.");
+            var loadLibraryRva = localLoadLibrary.ToInt64() - localKernel.ToInt64();
+            var remoteLoadLibrary = new IntPtr(remoteKernel.BaseAddress.ToInt64() + loadLibraryRva);
+
+            thread = CreateRemoteThread(process, IntPtr.Zero, UIntPtr.Zero, remoteLoadLibrary, remoteBuffer, 0, out _);
             if (thread == IntPtr.Zero) throw new InvalidOperationException("CreateRemoteThread: " + new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()).Message);
 
             var wait = WaitForSingleObject(thread, 15000);
-            if (wait == WaitTimeout) throw new TimeoutException("CS:S не завершила LoadLibraryW за 15 секунд.");
-            if (wait != WaitObject0) throw new InvalidOperationException("Ожидание потока завершилось ошибкой: " + wait);
+            if (wait == WaitObject0)
+                remoteThreadFinished = true;
+            else if (wait == WaitTimeout)
+                throw new TimeoutException("CS:S не завершила LoadLibraryW за 15 секунд. Буфер пути оставлен в целевом процессе до его завершения, чтобы не повредить работающий поток.");
+            else
+                throw new InvalidOperationException("Ожидание потока завершилось ошибкой: " + wait);
             if (!GetExitCodeThread(thread, out var moduleHandle) || moduleHandle == 0)
                 throw new InvalidOperationException("LoadLibraryW вернула нулевой дескриптор модуля.");
             return true;
@@ -321,7 +338,11 @@ internal static class NativeLoader
         finally
         {
             if (thread != IntPtr.Zero) CloseHandle(thread);
-            if (remoteBuffer != IntPtr.Zero) VirtualFreeEx(process, remoteBuffer, UIntPtr.Zero, MemRelease);
+            // Never free the argument while the remote thread may still be reading it.
+            // On timeout/error before a confirmed thread exit, leave it allocated until
+            // the target process exits rather than risk a remote use-after-free.
+            if (remoteBuffer != IntPtr.Zero && (thread == IntPtr.Zero || remoteThreadFinished))
+                VirtualFreeEx(process, remoteBuffer, UIntPtr.Zero, MemRelease);
             CloseHandle(process);
         }
     }
