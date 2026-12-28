@@ -27,12 +27,12 @@ if (-not $msbuild) {
 }
 
 Write-Host "Restoring NuGet packages..."
-& $msbuild.Source $solution /t:Restore /p:RestorePackagesConfig=true "/p:Configuration=$Configuration" /p:Platform=x86 /verbosity:minimal
+& $msbuild.Source $solution /t:Restore /p:RestorePackagesConfig=true "/p:Configuration=$Configuration" /p:Platform=x64 /verbosity:minimal
 if ($LASTEXITCODE -ne 0) {
     throw "NuGet restore failed with exit code $LASTEXITCODE"
 }
 
-Write-Host "Building $Configuration|x86 (project platform Win32)..."
+Write-Host "Building $Configuration|x64..."
 & $msbuild.Source $solution /m "/p:Configuration=$Configuration" /p:Platform=x86 /verbosity:minimal
 if ($LASTEXITCODE -ne 0) {
     throw "MSBuild failed with exit code $LASTEXITCODE"
