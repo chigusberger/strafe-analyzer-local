@@ -30,7 +30,7 @@ void UpdateMenuColorsConverted()
 	g_menu.colors.pathOnCrouch = zColorToColor(g_menu.routetool.colors.pathOnCrouch);
 }
 
-#ifdef _WIN64
+#if defined(_M_X64)
 bool Hooks::CreateMove::Hook(void* self, float input_sample_frame_time, CUserCmd* cmd)
 {
 	const bool original_result = CreateMove_original(self, input_sample_frame_time, cmd);
