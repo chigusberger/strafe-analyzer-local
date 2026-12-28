@@ -107,3 +107,28 @@ A successful compile and PE-header check establish architecture/build packaging 
 The x64 client is a separate PE image with different code generation, pointer width, object layout, and potentially different interface implementations and vtable ordering. The old x86 `A3 imm32` scan for globals and the old `client_vtable[10] + 0x5` ClientMode discovery are not valid x64 recipes. Likewise, adding eight bytes to an x86 `CUserCmd` offset is not a reliable layout derivation: padding, member types, inheritance, and build-specific changes must be established independently. A successful x64 link only proves that the source can be compiled for AMD64.
 
 The fail-closed guard in `Interfaces::Initialize()` therefore remains required. Do not remove it until every row above that affects initialization and hooks has evidence for this exact game build, followed by a controlled local `-insecure` runtime test.
+
+## RTTI metadata extraction (2026-12-28)
+
+A second, structure-aware pass parsed the x64 MSVC RTTI records in the supplied `client.dll`. The PE section map was used to convert file offsets to RVAs before interpreting the metadata; this corrects an earlier rough offset note in the investigation history.
+
+The following records were validated as x64 Complete Object Locators (signature `1`), with their Class Hierarchy Descriptors and Base Class Arrays:
+
+| Complete type | TypeDescriptor RVA | COL offset | Base hierarchy |
+|---|---:|---:|---|
+| `IClientMode` | `0x5E1A30` | `0x0` | `IClientMode` |
+| `ClientModeShared` | `0x5E1A58` | `0x0` | `ClientModeShared`, `IClientMode`, `CGameEventListener`, `IGameEventListener2` |
+| `ClientModeShared` secondary subobject | `0x5E1A58` | `0x8` | Same hierarchy, secondary base view |
+| `ClientModeCSNormal` | `0x5E6398` | `0x0` | `ClientModeCSNormal`, `ClientModeShared`, `IClientMode`, `CGameEventListener`, `IGameEventListener2` |
+| `ClientModeCSNormal` secondary subobject | `0x5E6398` | `0x8` | Same hierarchy, secondary base view |
+| `CUserCmd` | `0x5DFD20` | `0x0` | `CUserCmd` |
+
+This establishes that the actual x64 client contains the expected `ClientModeCSNormal → ClientModeShared → IClientMode` RTTI inheritance chain. The RTTI also records secondary subobjects at offset `0x8` for the event-listener bases. That is concrete inheritance metadata, not a discovery of the live ClientMode instance or a proof that a particular interface pointer can be safely hooked.
+
+The associated vftable metadata was also located. The `ClientModeShared` and `ClientModeCSNormal` primary vftables contain executable function pointers in the client image; the `IClientMode` interface vftable is populated with a common pure-virtual stub. The secondary vftables are distinct. These observations confirm the class metadata and multiple-inheritance layout, but the virtual method names and the correct live object/vtable selection have not yet been mapped conclusively. Therefore the legacy `create_move_idx = 21` remains unverified for the actual x64 object and must not be enabled on this evidence alone.
+
+The `CUserCmd` RTTI record confirms that the type exists and has a vftable. It does not expose member offsets. The current x64 field offsets in `Indices.cpp` remain hypotheses; no field offset has been promoted to confirmed status by this pass.
+
+### Consequence
+
+This pass narrows the ClientMode investigation: the concrete class and its inheritance metadata are now identified, and the x64 secondary-base offsets are directly evidenced. The remaining hard problem is locating the live instance and mapping the correct virtual method slots and command/global layouts from executable code. Keep the x64 fail-closed guard enabled until those are independently validated.
