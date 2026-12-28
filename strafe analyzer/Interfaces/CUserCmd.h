@@ -38,69 +38,63 @@ public:
 	{
 #ifdef _WIN64
 		// x64 CUserCmd layout has not been validated against this runtime build.
-		// Do not dereference provisional offsets from feature code.
 		return {};
 #else
 		return *reinterpret_cast<int*>(uintptr_t(this) + Indices::command_number);
 #endif
+	}
 
 	int buttons()
 	{
 #ifdef _WIN64
-		// x64 CUserCmd layout has not been validated against this runtime build.
-		// Do not dereference provisional offsets from feature code.
 		return {};
 #else
 		return *reinterpret_cast<int*>(uintptr_t(this) + Indices::buttons);
 #endif
+	}
 
 	short mousedx()
 	{
 #ifdef _WIN64
-		// x64 CUserCmd layout has not been validated against this runtime build.
-		// Do not dereference provisional offsets from feature code.
 		return {};
 #else
 		return *reinterpret_cast<short*>(uintptr_t(this) + Indices::mousedx);
 #endif
+	}
 
 	short mousedy()
 	{
 #ifdef _WIN64
-		// x64 CUserCmd layout has not been validated against this runtime build.
-		// Do not dereference provisional offsets from feature code.
 		return {};
 #else
 		return *reinterpret_cast<short*>(uintptr_t(this) + Indices::mousedy);
 #endif
+	}
 
 	float sidemove()
 	{
 #ifdef _WIN64
-		// x64 CUserCmd layout has not been validated against this runtime build.
-		// Do not dereference provisional offsets from feature code.
 		return {};
 #else
 		return *reinterpret_cast<float*>(uintptr_t(this) + Indices::sidemove);
 #endif
+	}
 
 	float forwardmove()
 	{
 #ifdef _WIN64
-		// x64 CUserCmd layout has not been validated against this runtime build.
-		// Do not dereference provisional offsets from feature code.
 		return {};
 #else
 		return *reinterpret_cast<float*>(uintptr_t(this) + Indices::forwardmove);
 #endif
+	}
 
 	vec3_t viewangles()
 	{
 #ifdef _WIN64
-		// x64 CUserCmd layout has not been validated against this runtime build.
-		// Do not dereference provisional offsets from feature code.
 		return {};
 #else
 		return *reinterpret_cast<vec3_t*>(uintptr_t(this) + Indices::viewangles);
 #endif
+	}
 };
