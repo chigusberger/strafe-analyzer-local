@@ -43,7 +43,7 @@ internal sealed class MainForm : Form
         var warning = new Label
         {
             Text = "Сначала самостоятельно запустите Counter-Strike: Source с параметром -insecure. " +
-                   "Launcher не запускает игру: он обнаруживает уже работающий hl2.exe и загружает DLL только в выбранный процесс CS:S.",
+                   "Launcher не запускает игру: он обнаруживает уже работающий cstrike_win64.exe и загружает DLL только в выбранный процесс CS:S.",
             AutoSize = true,
             MaximumSize = new Size(760, 0),
             ForeColor = Color.DarkRed,
@@ -108,7 +108,7 @@ internal sealed class MainForm : Form
 
     private void BrowseGame()
     {
-        using var dialog = new OpenFileDialog { Title = "Выберите hl2.exe из папки Counter-Strike Source", Filter = "hl2.exe|hl2.exe|Executable files|*.exe" };
+        using var dialog = new OpenFileDialog { Title = "Выберите cstrike_win64.exe из папки Counter-Strike Source", Filter = "cstrike_win64.exe|cstrike_win64.exe|Executable files|*.exe" };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         if (!IsValidCssFolder(dialog.FileName))
         {
@@ -132,7 +132,7 @@ internal sealed class MainForm : Form
     private static bool IsValidCssFolder(string exePath)
     {
         var dir = Path.GetDirectoryName(exePath);
-        return Path.GetFileName(exePath).Equals("hl2.exe", StringComparison.OrdinalIgnoreCase)
+        return Path.GetFileName(exePath).Equals("cstrike_win64.exe", StringComparison.OrdinalIgnoreCase)
             && dir is not null
             && Directory.Exists(Path.Combine(dir, "cstrike"));
     }
@@ -143,7 +143,7 @@ internal sealed class MainForm : Form
         var matches = new List<GameProcess>();
         if (IsValidCssFolder(gamePath.Text))
         {
-            foreach (var process in Process.GetProcessesByName("hl2"))
+            foreach (var process in Process.GetProcessesByName("cstrike_win64"))
             {
                 using (process)
                 {
@@ -198,7 +198,7 @@ internal sealed class MainForm : Form
         {
             var selected = SelectedGame ?? throw new InvalidOperationException("Сначала запустите CS:S вручную и обновите список процессов.");
             if (!File.Exists(dllPath.Text)) throw new FileNotFoundException("Analyzer DLL не найдена.");
-            ValidateX86Dll(dllPath.Text);
+            ValidateX64Dll(dllPath.Text);
 
             using var target = Process.GetProcessById(selected.Id);
             var actualExe = Path.GetFullPath(target.MainModule?.FileName ?? "");
@@ -231,7 +231,7 @@ internal sealed class MainForm : Form
         RefreshProcesses();
     }
 
-    private static void ValidateX86Dll(string path)
+    private static void ValidateX64Dll(string path)
     {
         using var stream = File.OpenRead(path);
         using var reader = new BinaryReader(stream);
@@ -240,8 +240,8 @@ internal sealed class MainForm : Form
         var peOffset = reader.ReadInt32();
         if (peOffset < 0 || peOffset > stream.Length - 6) throw new InvalidDataException("Повреждён заголовок PE.");
         stream.Position = peOffset;
-        if (reader.ReadUInt32() != 0x00004550 || reader.ReadUInt16() != 0x014c)
-            throw new InvalidDataException("Ожидалась 32-битная x86 DLL.");
+        if (reader.ReadUInt32() != 0x00004550 || reader.ReadUInt16() != 0x8664)
+            throw new InvalidDataException("Ожидалась 64-битная x64 DLL.");
     }
 
     private void Log(string message)
@@ -297,8 +297,8 @@ internal static class NativeLoader
 
     public static bool LoadLibraryInProcess(int processId, string dllPath)
     {
-        if (Environment.Is64BitProcess)
-            throw new PlatformNotSupportedException("Для загрузки x86 DLL Launcher должен работать как 32-битный процесс.");
+        if (!Environment.Is64BitProcess)
+            throw new PlatformNotSupportedException("Для загрузки x64 DLL Injector должен работать как 64-битный процесс.");
 
         var process = OpenProcess(ProcessCreateThread | ProcessQueryInformation | ProcessVmOperation | ProcessVmWrite, false, processId);
         if (process == IntPtr.Zero) throw new InvalidOperationException("OpenProcess: " + new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()).Message);
@@ -350,9 +350,21 @@ internal static class NativeLoader
                 throw new TimeoutException("CS:S не завершила LoadLibraryW за 15 секунд. Буфер пути оставлен в целевом процессе до его завершения, чтобы не повредить работающий поток.");
             else
                 throw new InvalidOperationException("Ожидание потока завершилось ошибкой: " + wait);
-            if (!GetExitCodeThread(thread, out var moduleHandle) || moduleHandle == 0)
-                throw new InvalidOperationException("LoadLibraryW вернула нулевой дескриптор модуля.");
-            return true;
+            if (!GetExitCodeThread(thread, out var threadExitCode) || threadExitCode == 0)
+                throw new InvalidOperationException("LoadLibraryW завершилась с ошибкой.");
+
+            // GetExitCodeThread exposes only a 32-bit DWORD. Do not interpret it
+            // as an HMODULE in a 64-bit process; verify the full module path instead.
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while (DateTime.UtcNow < deadline)
+            {
+                targetForModules.Refresh();
+                if (targetForModules.Modules.Cast<ProcessModule>().Any(m =>
+                    Path.GetFullPath(m.FileName).Equals(dllPath, StringComparison.OrdinalIgnoreCase)))
+                    return true;
+                Thread.Sleep(100);
+            }
+            throw new InvalidOperationException("Поток LoadLibraryW завершился, но Analyzer DLL не появилась в списке модулей процесса.");
         }
         finally
         {
