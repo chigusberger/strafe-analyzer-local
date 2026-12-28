@@ -18,6 +18,11 @@ jobs:
       - name: Locate MSBuild
         uses: microsoft/setup-msbuild@v2
 
+      - name: Restore NuGet packages
+        shell: pwsh
+        run: |
+          msbuild "strafe analyzer.sln" /t:Restore /p:RestorePackagesConfig=true /p:Configuration=Release /p:Platform=x86 /verbosity:minimal
+
       - name: Build Release Win32
         shell: pwsh
         run: |
@@ -28,7 +33,7 @@ jobs:
         with:
           name: StrafeAnalyzer-Release-Win32
           path: |
-            Release/strafe analyzer.dll
-            Release/strafe analyzer.pdb
+            x86/Release/strafe analyzer.dll
+            x86/Release/strafe analyzer.pdb
           if-no-files-found: error
           retention-days: 14
