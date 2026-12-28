@@ -155,8 +155,12 @@ bool Interfaces::Initialize()
 			if (!IsReadableRange(recvTable, sizeof(RecvTable)))
 				return false;
 
+			if (recvTable->m_nProps < 0 || recvTable->m_nProps > 4096)
+				return false;
+
 			if (recvTable->m_nProps > 0 &&
-				(!recvTable->m_pProps || !IsReadableRange(recvTable->m_pProps, sizeof(RecvProp))))
+				(!recvTable->m_pProps || !IsReadableRange(
+					recvTable->m_pProps, sizeof(RecvProp) * static_cast<size_t>(recvTable->m_nProps))))
 				return false;
 
 			if (recvTable->m_pNetTableName &&
