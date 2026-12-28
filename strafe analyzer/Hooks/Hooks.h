@@ -29,7 +29,7 @@ namespace Hooks
 		using PaintTraverse_fn = void(__thiscall*)(IPanel*, unsigned int, bool, bool);
 		inline PaintTraverse_fn PaintTraverse_original = nullptr;
 #if defined(_M_X64)
-		void Hook(IPanel* self, unsigned int panel, bool force_repaint, bool allow_force);
+		void Hook(void* self, unsigned int panel, bool force_repaint, bool allow_force);
 #else
 		void __stdcall Hook(unsigned int panel, bool force_repaint, bool allow_force);
 #endif
@@ -40,7 +40,7 @@ namespace Hooks
 		using LockCursor_fn = void(__thiscall*)(ISurface*);
 		inline LockCursor_fn LockCursor_original = nullptr;
 #if defined(_M_X64)
-		void Hook(ISurface* self);
+		void Hook(void* self);
 #else
 		void __stdcall Hook();
 #endif
@@ -51,7 +51,7 @@ namespace Hooks
 		using GameUI_fn = void(__thiscall*)(IGameUI*, const char*, int, int, int);
 		inline GameUI_fn GameUI_original = nullptr;
 #if defined(_M_X64)
-		void Hook(IGameUI* self, const char* game, int IP, int connectionPort, int queryPort);
+		void Hook(void* self, const char* game, int IP, int connectionPort, int queryPort);
 #else
 		void __stdcall Hook(const char* game, int IP, int connectionPort, int queryPort);
 #endif
