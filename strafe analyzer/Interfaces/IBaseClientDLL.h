@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include "../Indices/Indices.h"
 
@@ -61,6 +62,35 @@ struct ClientClass
 	ClientClass*			m_pNext;
 	int						m_ClassID;
 };
+
+#ifdef _WIN64
+// MSVC x64 layout derived from the native Source RecvProp/RecvTable/
+// ClientClass declarations and checked against the supplied runtime dump.
+// Keep these assertions close to the declarations: any ABI drift must fail
+// the build rather than silently corrupt netvar traversal.
+static_assert(offsetof(RecvProp, m_pVarName) == 0x00);
+static_assert(offsetof(RecvProp, m_RecvType) == 0x08);
+static_assert(offsetof(RecvProp, m_pExtraData) == 0x18);
+static_assert(offsetof(RecvProp, m_pArrayProp) == 0x20);
+static_assert(offsetof(RecvProp, m_pArrayDataTable) == 0x40); // intentionally absent in this SDK variant
+static_assert(offsetof(RecvProp, m_pDataTable) == 0x40);
+static_assert(offsetof(RecvProp, m_Offset) == 0x48);
+static_assert(offsetof(RecvProp, m_ElementStride) == 0x4C);
+static_assert(offsetof(RecvProp, m_nElements) == 0x50);
+static_assert(offsetof(RecvProp, m_pParentArrayPropName) == 0x58);
+static_assert(sizeof(RecvProp) == 0x60);
+static_assert(offsetof(RecvTable, m_pProps) == 0x00);
+static_assert(offsetof(RecvTable, m_nProps) == 0x08);
+static_assert(offsetof(RecvTable, m_pDecoder) == 0x10);
+static_assert(offsetof(RecvTable, m_pNetTableName) == 0x18);
+static_assert(offsetof(RecvTable, m_bInitialized) == 0x20);
+static_assert(sizeof(RecvTable) == 0x28);
+static_assert(offsetof(ClientClass, m_pNetworkName) == 0x10);
+static_assert(offsetof(ClientClass, m_pRecvTable) == 0x18);
+static_assert(offsetof(ClientClass, m_pNext) == 0x20);
+static_assert(offsetof(ClientClass, m_ClassID) == 0x28);
+static_assert(sizeof(ClientClass) == 0x30);
+#endif
 
 class IBaseClientDLL {
 public:
