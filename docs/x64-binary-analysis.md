@@ -86,6 +86,25 @@ The CreateMove hook now preserves the original method's boolean return value and
 
 ## Build status
 
-GitHub Actions run [#86](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52342420635) completed successfully. Its steps included NuGet restore, Analyzer DLL Release x64 build, self-contained x64 Injector publish, PE x64 validation, and artifact upload. Artifact: `StrafeAnalyzerLocal-Windows-x64`.
+GitHub Actions run [#109](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52345150168) completed successfully for branch `develop` at commit `41d0216a7b7074b49aa23d800aa8c4553162ceb5`. NuGet restore, Analyzer DLL Release x64 build, self-contained x64 Injector publish, and artifact upload all succeeded. Artifact: `StrafeAnalyzerLocal-Windows-x64`. The run verifies compilation and packaging, not runtime compatibility.
 
 A successful compile and PE-header check establish architecture/build packaging only. They do not establish successful injection, hook compatibility, or correct analyzer behavior in the live game.
+
+## ABI validation ledger
+
+| Area | Current evidence | Status |
+|---|---|---|
+| PE architecture | Supplied `client.dll`, `engine.dll`, `server.dll` and game executable are PE32+ AMD64 | Confirmed |
+| Public interface factories | `CreateInterface` exports and version strings are present in the supplied x64 modules | Static evidence only; factory return values need runtime confirmation |
+| `IClientMode` / `ClientMode` instance | RTTI names for `IClientMode`, `ClientModeShared`, and `ClientModeCSNormal` are present | Not resolved |
+| `CGlobalVars` | No verified x64 global pointer or instruction signature has been established | Not resolved |
+| `CUserCmd` fields | Current x64 offsets in `Indices.cpp` are provisional guesses | Not verified; must not be used to enable hooks |
+| Hook vtable slots | Existing indices are inherited from the x86 implementation | Not verified for x64 |
+| Entity subobjects | `animating()` and `networkable()` use pointer-size-adjusted offsets, but object layout is not proven | Not verified |
+| Hook ABI declarations | x64 callbacks now take explicit object pointers as ordinary first arguments | Source-level correction; target signatures still need validation |
+
+### Why the x86-to-x64 port is not a mechanical conversion
+
+The x64 client is a separate PE image with different code generation, pointer width, object layout, and potentially different interface implementations and vtable ordering. The old x86 `A3 imm32` scan for globals and the old `client_vtable[10] + 0x5` ClientMode discovery are not valid x64 recipes. Likewise, adding eight bytes to an x86 `CUserCmd` offset is not a reliable layout derivation: padding, member types, inheritance, and build-specific changes must be established independently. A successful x64 link only proves that the source can be compiled for AMD64.
+
+The fail-closed guard in `Interfaces::Initialize()` therefore remains required. Do not remove it until every row above that affects initialization and hooks has evidence for this exact game build, followed by a controlled local `-insecure` runtime test.
