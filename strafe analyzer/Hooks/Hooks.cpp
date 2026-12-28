@@ -36,7 +36,7 @@ bool Hooks::Initialize()
 
 	if (MH_CreateHook(CreateMove_target, &CreateMove::Hook, reinterpret_cast<void**>(&CreateMove::CreateMove_original)) != MH_OK ||
 		MH_CreateHook(PaintTraverse_target, &PaintTraverse::Hook, reinterpret_cast<void**>(&PaintTraverse::PaintTraverse_original)) != MH_OK ||
-		MH_CreateHook(LockCursor_target, &LockCursor::Hook, reinterpret_cast<void**>(&LockCursor::LockCursor_original)) != MH_OK != MH_OK)
+		MH_CreateHook(LockCursor_target, &LockCursor::Hook, reinterpret_cast<void**>(&LockCursor::LockCursor_original)) != MH_OK)
 	{
 		cleanup();
 		return false;
