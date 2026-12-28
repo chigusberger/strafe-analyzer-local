@@ -110,9 +110,10 @@ internal sealed class MainForm : Form
     {
         using var dialog = new OpenFileDialog { Title = "Выберите cstrike_win64.exe из папки Counter-Strike Source", Filter = "cstrike_win64.exe|cstrike_win64.exe|Executable files|*.exe" };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        ValidateX64Pe(dialog.FileName, 0x8664, "Counter-Strike: Source x64 executable");
         if (!IsValidCssFolder(dialog.FileName))
         {
-            MessageBox.Show(this, "В выбранной папке не найдена подпапка cstrike. Выберите hl2.exe из установки Counter-Strike: Source.", "Неверная папка игры", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, "В выбранной папке не найдена подпапка cstrike. Выберите cstrike_win64.exe из актуальной установки Counter-Strike: Source.", "Неверная папка игры", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         gamePath.Text = dialog.FileName;
@@ -213,7 +214,7 @@ internal sealed class MainForm : Form
             }
 
             var digest = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(fullDllPath))).ToLowerInvariant();
-            Log($"Целевой процесс: hl2.exe, PID {selected.Id}");
+            Log($"Целевой процесс: cstrike_win64.exe, PID {selected.Id}");
             Log("SHA-256 DLL: " + digest);
             if (!NativeLoader.LoadLibraryInProcess(selected.Id, fullDllPath))
                 throw new InvalidOperationException("Windows не подтвердила успешную загрузку DLL.");
@@ -231,17 +232,22 @@ internal sealed class MainForm : Form
         RefreshProcesses();
     }
 
-    private static void ValidateX64Dll(string path)
+    private static void ValidateX64Dll(string path) =>
+        ValidateX64Pe(path, 0x8664, "Analyzer x64 DLL");
+
+    private static void ValidateX64Pe(string path, ushort expectedMachine, string description)
     {
         using var stream = File.OpenRead(path);
         using var reader = new BinaryReader(stream);
-        if (reader.ReadUInt16() != 0x5A4D) throw new InvalidDataException("Файл не является корректной PE DLL (нет сигнатуры MZ).");
+        if (reader.ReadUInt16() != 0x5A4D)
+            throw new InvalidDataException($"{description}: отсутствует сигнатура MZ.");
         stream.Position = 0x3C;
         var peOffset = reader.ReadInt32();
-        if (peOffset < 0 || peOffset > stream.Length - 6) throw new InvalidDataException("Повреждён заголовок PE.");
+        if (peOffset < 0 || peOffset > stream.Length - 6)
+            throw new InvalidDataException($"{description}: повреждён заголовок PE.");
         stream.Position = peOffset;
-        if (reader.ReadUInt32() != 0x00004550 || reader.ReadUInt16() != 0x8664)
-            throw new InvalidDataException("Ожидалась 64-битная x64 DLL.");
+        if (reader.ReadUInt32() != 0x00004550 || reader.ReadUInt16() != expectedMachine)
+            throw new InvalidDataException($"{description}: требуется архитектура x64 (PE machine 0x8664).");
     }
 
     private void Log(string message)
@@ -257,7 +263,7 @@ internal sealed class MainForm : Form
 
     private sealed record GameProcess(int Id, string Path)
     {
-        public override string ToString() => $"hl2.exe — PID {Id}";
+        public override string ToString() => $"cstrike_win64.exe — PID {Id}";
     }
 }
 
