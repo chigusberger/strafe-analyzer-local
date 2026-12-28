@@ -11,7 +11,6 @@ CGlobalVars* Interfaces::globals = nullptr;
 IConVar* Interfaces::convar = nullptr;
 IInputSystem* Interfaces::input = nullptr;
 IVDebugOverlay* Interfaces::debugoverlay = nullptr;
-IGameUI* Interfaces::gameui = nullptr;
 
 bool Interfaces::Initialize()
 {
@@ -33,10 +32,9 @@ bool Interfaces::Initialize()
 	convar = seek_interface<IConVar>("materialsystem.dll", "VEngineCvar");
 	debugoverlay = seek_interface<IVDebugOverlay>("engine.dll", "VDebugOverlay");
 	input = seek_interface<IInputSystem>("inputsystem.dll", "InputSystemVersion");
-	gameui = seek_interface<IGameUI>("gameui.dll", "GameUI");
 
 	// These interfaces are dereferenced by the hooks and feature update paths.
-	if (!client || !ent_list || !engine || !panel || !surface || !input || !gameui)
+	if (!client || !ent_list || !engine || !panel || !surface || !input)
 		return false;
 
 	const auto client_vtable = *reinterpret_cast<uintptr_t**>(client);
