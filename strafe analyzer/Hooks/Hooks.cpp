@@ -15,15 +15,14 @@ uintptr_t get_virtual(void* class_, unsigned int index)
 
 bool Hooks::Initialize()
 {
-	if (!Interfaces::clientmode || !Interfaces::panel || !Interfaces::surface || !Interfaces::gameui)
+	if (!Interfaces::clientmode || !Interfaces::panel || !Interfaces::surface)
 		return false;
 
 	const auto CreateMove_target = reinterpret_cast<void*>(get_virtual(Interfaces::clientmode, Indices::create_move_idx));
 	const auto PaintTraverse_target = reinterpret_cast<void*>(get_virtual(Interfaces::panel, Indices::paint_traverse_idx));
 	const auto LockCursor_target = reinterpret_cast<void*>(get_virtual(Interfaces::surface, Indices::lock_cursor));
-	const auto GameUI_target = reinterpret_cast<void*>(get_virtual(Interfaces::gameui, Indices::onconnect));
 
-	if (!CreateMove_target || !PaintTraverse_target || !LockCursor_target || !GameUI_target)
+	if (!CreateMove_target || !PaintTraverse_target || !LockCursor_target)
 		return false;
 
 	if (MH_Initialize() != MH_OK)
@@ -37,8 +36,7 @@ bool Hooks::Initialize()
 
 	if (MH_CreateHook(CreateMove_target, &CreateMove::Hook, reinterpret_cast<void**>(&CreateMove::CreateMove_original)) != MH_OK ||
 		MH_CreateHook(PaintTraverse_target, &PaintTraverse::Hook, reinterpret_cast<void**>(&PaintTraverse::PaintTraverse_original)) != MH_OK ||
-		MH_CreateHook(LockCursor_target, &LockCursor::Hook, reinterpret_cast<void**>(&LockCursor::LockCursor_original)) != MH_OK ||
-		MH_CreateHook(GameUI_target, &GameUI::Hook, reinterpret_cast<void**>(&GameUI::GameUI_original)) != MH_OK)
+		MH_CreateHook(LockCursor_target, &LockCursor::Hook, reinterpret_cast<void**>(&LockCursor::LockCursor_original)) != MH_OK != MH_OK)
 	{
 		cleanup();
 		return false;
