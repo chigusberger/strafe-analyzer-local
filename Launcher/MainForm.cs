@@ -17,6 +17,7 @@ internal sealed class MainForm : Form
     private readonly Button refreshButton = new() { Text = "Обновить список", AutoSize = true };
     private readonly TextBox log = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill };
     private readonly System.Windows.Forms.Timer monitor = new() { Interval = 1500 };
+    private readonly HashSet<int> loadedPids = new();
 
     public MainForm()
     {
@@ -161,6 +162,9 @@ internal sealed class MainForm : Form
             }
         }
 
+        var activePids = matches.Select(p => p.Id).ToHashSet();
+        loadedPids.RemoveWhere(pid => !activePids.Contains(pid));
+
         processPicker.BeginUpdate();
         processPicker.Items.Clear();
         foreach (var item in matches) processPicker.Items.Add(item);
@@ -180,8 +184,11 @@ internal sealed class MainForm : Form
         var gameSelected = IsValidCssFolder(gamePath.Text);
         var dllSelected = File.Exists(dllPath.Text);
         var processSelected = SelectedGame is not null;
-        injectButton.Enabled = gameSelected && dllSelected && processSelected;
-        if (processSelected)
+        var alreadyLoaded = processSelected && loadedPids.Contains(SelectedGame!.Id);
+        injectButton.Enabled = gameSelected && dllSelected && processSelected && !alreadyLoaded;
+        if (alreadyLoaded)
+            status.Text = $"Analyzer DLL уже загружена в CS:S (PID {SelectedGame!.Id}).";
+        else if (processSelected)
             status.Text = $"Обнаружена CS:S (PID {SelectedGame!.Id}). Можно загрузить DLL.";
     }
 
@@ -211,6 +218,7 @@ internal sealed class MainForm : Form
             if (!NativeLoader.LoadLibraryInProcess(selected.Id, fullDllPath))
                 throw new InvalidOperationException("Windows не подтвердила успешную загрузку DLL.");
 
+            loadedPids.Add(selected.Id);
             Log("LoadLibraryW завершилась успешно. Это подтверждает загрузку модуля, но не проверяет работу функций анализатора.");
             status.Text = "DLL загружена; проверьте меню в игре.";
             MessageBox.Show(this, "Analyzer DLL загружена в выбранный процесс CS:S. Проверьте появление меню и работу функций в локальной игре.", "Загрузка завершена", MessageBoxButtons.OK, MessageBoxIcon.Information);
