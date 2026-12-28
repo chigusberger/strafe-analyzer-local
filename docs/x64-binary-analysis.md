@@ -269,3 +269,28 @@ The `VClient` table observed at runtime is not the statically identified candida
 ### Next static investigation
 
 Resolve the owner/allocation metadata and disassemble the private executable target at the runtime `VGUI_Panel` slot 41, then trace calls to the `vgui2.dll` implementations. Separately disassemble `vguimatsurface.dll + 0x139A0` and compare it with known `ISurface::LockCursor` call paths. Extend the diagnostic output to include `VirtualQuery` allocation base/type/protection and full owner-module path so that any non-image executable target can be classified without guessing.
+
+
+## Disassembly of the runtime VGUI surface slot 61 (2026-12-29)
+
+The runtime capture from build #166 maps `VGUI_Surface` slot 61 to `vguimatsurface.dll + 0x139A0`. The exact bytes at that RVA were disassembled from the user-supplied PE image:
+
+```asm
+; vguimatsurface.dll + 0x139A0
+xor ecx, ecx
+jmp  vguimatsurface.dll + 0x4C70
+```
+
+The target is therefore a short forwarding stub, not a complete method body. The shared target at RVA `0x4C70` reads and writes module globals, checks state flags, and conditionally tail-jumps through an indirect function pointer at RVA `0xC5368`. The stub does not read the incoming `this` pointer and forces `ECX=0` before entering the shared routine. This is inconsistent with the expected ordinary `ISurface::LockCursor(ISurface*)` member-call shape, which would receive the interface object in `RCX`. Consequently, slot 61 must **not** be treated as `LockCursor` and must not be hooked using the current callback signature. The old index is disproven for the runtime factory-returned `VGUI_Surface` object.
+
+The target at `vguimatsurface.dll + 0x4C70` appears to be a shared state/dispatch routine; its precise semantic name is not established by this disassembly alone. No replacement slot is selected. Identifying the correct method requires following references to the dispatch pointer at `+0xC5368`, resolving its initialization, and matching the call sites to the public surface interface method order.
+
+The runtime `VGUI_Panel` slot 41 address was also captured as a private executable address `0x000002051694F590`, rather than an address inside the `vgui2.dll` image. The existing diagnostic did not record its `MEMORY_BASIC_INFORMATION` allocation base/type or the complete owning module path, so it cannot yet be distinguished between a generated thunk, JIT/dynamic stub, or another mapped executable region. Do not hook it.
+
+### Updated hook safety decision
+
+Both legacy VGUI hook assumptions are now explicitly rejected for this runtime build:
+- `IPanel::PaintTraverse = 41`: unverified private executable target; disabled.
+- `ISurface::LockCursor = 61`: statically disassembled stub that clears `ECX` and dispatches to a shared global routine; not a normal `LockCursor` member target; disabled.
+
+No VGUI replacement index is guessed. The x64 fail-closed guard remains in place and no hooks are installed.
