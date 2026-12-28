@@ -15,27 +15,36 @@
 #include "../Analyzer/Features/RouteTool.h"
 #include "../Analyzer/Features/VelocityGraph.h"
 
-void __stdcall Hooks::PaintTraverse::Hook(unsigned int panel, bool force_repaint, bool allow_force) 
+#ifdef _WIN64
+void Hooks::PaintTraverse::Hook(IPanel* self, unsigned int panel, bool force_repaint, bool allow_force)
 {
-	auto panel_to_draw = fnv::hash(Interfaces::panel->get_panel_name(panel));
+	PaintTraverse_original(self, panel, force_repaint, allow_force);
+#else
+void __stdcall Hooks::PaintTraverse::Hook(unsigned int panel, bool force_repaint, bool allow_force)
+{
 	PaintTraverse_original(Interfaces::panel, panel, force_repaint, allow_force);
+#endif
 
-	switch (panel_to_draw){
-	case fnv::hash("MatSystemTopPanel"):
+	const auto panel_name = Interfaces::panel->get_panel_name(panel);
+	if (!panel_name)
+		return;
+
+	switch (fnv::hash(panel_name))
 	{
+	case fnv::hash("MatSystemTopPanel"):
 		StrafeTrainer::Paint();
 		SyncTrainer::Paint();
 		ScrollGraph::Paint();
 		VelocityGraph::Paint();
 		RouteTool::Paint();
-	}
+		break;
 
 	case fnv::hash("FocusOverlayPanel"):
-	{
-		// Renders the menu based on enabled TABS
 		g_menu.Render(game.c_str());
 		Interfaces::input->enable_input(!menu_open);
-	}
-	default:;
+		break;
+
+	default:
+		break;
 	}
 }
