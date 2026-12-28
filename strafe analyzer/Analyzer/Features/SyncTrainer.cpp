@@ -52,7 +52,7 @@ namespace SyncTrainer
 
 		// Keep the newest N results. The previous subtraction-based loop had
 		// a negative bound and therefore never removed excess history entries.
-		const auto configured_limit = std::max(0, g_menu.synctrainer.strafeHistorySize);
+		const int configured_limit = g_menu.synctrainer.strafeHistorySize > 0 ? g_menu.synctrainer.strafeHistorySize : 0;
 		const auto history_limit = static_cast<size_t>(configured_limit);
 		while (History::strafeHist.size() > history_limit)
 			pop_front(History::strafeHist);
