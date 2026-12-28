@@ -82,7 +82,11 @@ namespace
 		// Wait for the local game modules used by the analyzer, not the
 		// optional server-browser UI module.
 		return GetModuleHandleA("client.dll") != nullptr &&
-			GetModuleHandleA("engine.dll") != nullptr;
+			GetModuleHandleA("engine.dll") != nullptr &&
+			GetModuleHandleA("vgui2.dll") != nullptr &&
+			GetModuleHandleA("vguimatsurface.dll") != nullptr &&
+			GetModuleHandleA("vstdlib.dll") != nullptr &&
+			GetModuleHandleA("inputsystem.dll") != nullptr;
 	}
 
 	void UnloadCurrentModule(HMODULE module)
@@ -118,9 +122,14 @@ DWORD WINAPI initialize(void* instance)
 	{
 		Indices::Initialize();
 
-		// The client module can be mapped before its interfaces, globals and
-		// recv tables are fully initialized. Retry discovery for up to 30s;
-		// every failed attempt is fail-closed and installs no hooks.
+#ifdef _WIN64
+		// x64 interface factories are available once all required modules are
+		// mapped. Initialize exactly once: the current build deliberately
+		// refuses hook activation, so retrying only repeats diagnostics.
+		const bool interfaces_ready = Interfaces::Initialize();
+#else
+		// On the legacy x86 path, interfaces can become available shortly
+		// after the core modules are mapped; retain the bounded retry.
 		bool interfaces_ready = false;
 		for (int attempt = 0; attempt < 150; ++attempt)
 		{
@@ -131,6 +140,7 @@ DWORD WINAPI initialize(void* instance)
 			}
 			Sleep(200);
 		}
+#endif
 
 		if (!interfaces_ready)
 		{
