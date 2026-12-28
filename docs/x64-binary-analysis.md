@@ -348,3 +348,12 @@ These observations make the targets look like executable function bodies or inst
 **No hook index or callback signature is validated by these bytes.** In particular, do not infer that `VClient[36]` is `GetAllClasses`, that `VEngineClient[10]` is a specific engine method, or that `VGUI_Panel[41]` is `PaintTraverse` merely from the legacy SDK order. The earlier conclusion that the VGUI slot 41 target was simply an unexplained thunk is refined: it begins with a normal function prologue and contains an indirect call, so full disassembly and dataflow are needed.
 
 The diagnostic has now answered the narrow question it was designed for. Further byte dumps from the user are not necessary. The next static pass can be done against the supplied local x64 PE files and these exact runtime bytes; until the full methods and their ABI are identified, the fail-closed early return remains correct. The runtime log confirms safe shutdown: no hooks installed and the analyzer DLL unloaded.
+
+
+## Defensive x64 boundary hardening
+
+The source now enforces the current research boundary in two places, not just in the interface resolver:
+- `Hooks::Initialize()` returns immediately on `_WIN64` before MinHook initialization or target resolution. This prevents accidental future call paths from installing unvalidated x64 hooks.
+- `IBaseClientDLL::get_client_classes()` returns null on `_WIN64` until the complete `ClientClass`/`RecvProp` layout and callback ABI are proven. The earlier runtime log demonstrated that a class-list pointer was returned and traversed successfully in a prior experiment, but it did not prove all member offsets or callback signatures. This conservative guard prevents feature code from accidentally walking a partially validated structure.
+
+The launcher success dialog and status text were also corrected: successful `LoadLibraryW` only means the module entry point ran. In the current safe-mode build, the analyzer performs diagnostics, installs no hooks, and unloads itself; the menu and feature functions are not available. This avoids telling the user to expect an in-game menu that the current build intentionally cannot create.
