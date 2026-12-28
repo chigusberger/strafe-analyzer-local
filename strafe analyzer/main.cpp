@@ -8,6 +8,48 @@
 
 #include <exception>
 #include <string>
+#include <cstdio>
+
+
+void LogMessage(const char* message)
+{
+	if (!message)
+		return;
+
+	char localAppData[MAX_PATH] = {};
+	const auto length = GetEnvironmentVariableA("LOCALAPPDATA", localAppData, MAX_PATH);
+	if (!length || length >= MAX_PATH)
+		return;
+
+	char appDirectory[MAX_PATH] = {};
+	char logDirectory[MAX_PATH] = {};
+	char logPath[MAX_PATH] = {};
+	sprintf_s(appDirectory, "%s\\StrafeAnalyzerLocal", localAppData);
+	sprintf_s(logDirectory, "%s\\Logs", appDirectory);
+	sprintf_s(logPath, "%s\\analyzer.log", logDirectory);
+	CreateDirectoryA(appDirectory, nullptr);
+	CreateDirectoryA(logDirectory, nullptr);
+
+	const auto file = CreateFileA(logPath, FILE_APPEND_DATA,
+		FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
+		FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (file == INVALID_HANDLE_VALUE)
+		return;
+
+	SYSTEMTIME now = {};
+	GetLocalTime(&now);
+	char line[1200] = {};
+	const auto written = sprintf_s(line,
+		"[%04u-%02u-%02u %02u:%02u:%02u.%03u] %s\\r\\n",
+		now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute,
+		now.wSecond, now.wMilliseconds, message);
+	if (written > 0)
+	{
+		DWORD bytesWritten = 0;
+		WriteFile(file, line, static_cast<DWORD>(written), &bytesWritten, nullptr);
+	}
+	CloseHandle(file);
+}
 
 // Define memory for history vectors
 std::vector<TickData> History::tickHist;
@@ -53,6 +95,7 @@ DWORD WINAPI initialize(void* instance)
 {
 	const auto module = static_cast<HMODULE>(instance);
 	bool hooks_initialized = false;
+	LogMessage("Analyzer DLL worker started.");
 
 	bool game_modules_ready = false;
 	for (int attempt = 0; attempt < 150; ++attempt)
@@ -89,12 +132,21 @@ DWORD WINAPI initialize(void* instance)
 			Sleep(200);
 		}
 
-		if (!interfaces_ready || !Hooks::Initialize())
+		if (!interfaces_ready)
 		{
+			LogMessage("Interface discovery timed out; no hooks were installed.");
+			UnloadCurrentModule(module);
+			return 0;
+		}
+
+		if (!Hooks::Initialize())
+		{
+			LogMessage("Hook initialization failed; no hooks were left enabled.");
 			UnloadCurrentModule(module);
 			return 0;
 		}
 		hooks_initialized = true;
+		LogMessage("Interfaces and hooks initialized successfully.");
 
 		render::setup_fonts();
 
