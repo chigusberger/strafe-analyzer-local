@@ -6,7 +6,6 @@
 
 #include "../analyzer/AnalyzerEnums.h"
 
-#include "../Servers.h"
 #include "../config.h"
 
 c_menu g_menu;
@@ -30,27 +29,16 @@ void c_menu::Render(std::string game)
 		if (zgui::tab_button("Menu", { 40, 30 }, tabs.mainMenu))
 		{
 			tabs.mainMenu = true;
-			tabs.servers = false;
 			tabs.strafeTrainer = false;
 			tabs.keys = false;
 			tabs.routetool = false;
 			tabs.misc = false;
 		}
 
-		if (zgui::tab_button("Servers", { 40, 30 }, tabs.servers))
-		{
-			tabs.mainMenu = false;
-			tabs.servers = true;
-			tabs.strafeTrainer = false;
-			tabs.keys = false;
-			tabs.routetool = false;
-			tabs.misc = false;
-		}
 
 		if (zgui::tab_button("Trainer", { 40, 30 }, tabs.strafeTrainer))
 		{
 			tabs.mainMenu = false;
-			tabs.servers = false;
 			tabs.strafeTrainer = true;
 			tabs.keys = false;
 			tabs.routetool = false;
@@ -60,7 +48,6 @@ void c_menu::Render(std::string game)
 		if (zgui::tab_button("Keys", { 40, 30 }, tabs.keys))
 		{
 			tabs.mainMenu = false;
-			tabs.servers = false;
 			tabs.strafeTrainer = false;
 			tabs.keys = true;
 			tabs.routetool = false;
@@ -70,7 +57,6 @@ void c_menu::Render(std::string game)
 		if (zgui::tab_button("Route", { 40, 30 }, tabs.routetool))
 		{
 			tabs.mainMenu = false;
-			tabs.servers = false;
 			tabs.strafeTrainer = false;
 			tabs.keys = false;
 			tabs.routetool = true;
@@ -80,7 +66,6 @@ void c_menu::Render(std::string game)
 		if (zgui::tab_button("Misc", { 40, 30 }, tabs.misc))
 		{
 			tabs.mainMenu = false;
-			tabs.servers = false;
 			tabs.strafeTrainer = false;
 			tabs.keys = false;
 			tabs.routetool = false;
@@ -91,7 +76,6 @@ void c_menu::Render(std::string game)
 
 		if (tabs.mainMenu) MainMenuTab();
 
-		if (tabs.servers) ServersTab();
 
 		if (tabs.strafeTrainer) StrafeTrainerTab();
 
