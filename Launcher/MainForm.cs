@@ -311,15 +311,26 @@ internal static class NativeLoader
             if (localKernel == IntPtr.Zero || localLoadLibrary == IntPtr.Zero)
                 throw new InvalidOperationException("Не удалось получить адрес LoadLibraryW.");
 
-            // Resolve the function by RVA against the target process's kernel32 base.
-            // This avoids assuming that the local and remote module bases are identical.
-            var remoteKernel = Process.GetProcessById(processId).Modules
-                .Cast<ProcessModule>()
-                .FirstOrDefault(m => m.ModuleName.Equals("kernel32.dll", StringComparison.OrdinalIgnoreCase));
-            if (remoteKernel is null)
-                throw new InvalidOperationException("В целевом процессе не найден kernel32.dll.");
-            var loadLibraryRva = localLoadLibrary.ToInt64() - localKernel.ToInt64();
-            var remoteLoadLibrary = new IntPtr(remoteKernel.BaseAddress.ToInt64() + loadLibraryRva);
+            // GetProcAddress may return a forwarded address (for example, in KernelBase.dll).
+            // Find the module that actually contains the local address, then apply its RVA
+            // to the corresponding module in the target process.
+            using var currentProcess = Process.GetCurrentProcess();
+            using var targetForModules = Process.GetProcessById(processId);
+            var localOwner = currentProcess.Modules.Cast<ProcessModule>()
+                .FirstOrDefault(m =>
+                {
+                    var start = m.BaseAddress.ToInt64();
+                    var address = localLoadLibrary.ToInt64();
+                    return address >= start && address < start + m.ModuleMemorySize;
+                });
+            if (localOwner is null)
+                throw new InvalidOperationException("Не удалось определить модуль, содержащий LoadLibraryW.");
+            var remoteOwner = targetForModules.Modules.Cast<ProcessModule>()
+                .FirstOrDefault(m => m.ModuleName.Equals(localOwner.ModuleName, StringComparison.OrdinalIgnoreCase));
+            if (remoteOwner is null)
+                throw new InvalidOperationException("В целевом процессе не найден модуль " + localOwner.ModuleName + ".");
+            var loadLibraryRva = localLoadLibrary.ToInt64() - localOwner.BaseAddress.ToInt64();
+            var remoteLoadLibrary = new IntPtr(remoteOwner.BaseAddress.ToInt64() + loadLibraryRva);
 
             thread = CreateRemoteThread(process, IntPtr.Zero, UIntPtr.Zero, remoteLoadLibrary, remoteBuffer, 0, out _);
             if (thread == IntPtr.Zero) throw new InvalidOperationException("CreateRemoteThread: " + new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()).Message);
