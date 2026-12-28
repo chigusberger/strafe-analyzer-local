@@ -34,7 +34,7 @@
 
 Скрипт восстанавливает NuGet-зависимости, затем собирает решение через MSBuild.
 
-GitHub Actions собирает Analyzer DLL (Release x64), публикует self-contained Injector (Windows x64) и объединяет их в artifact `StrafeAnalyzerLocal-Windows-x64`. Последняя проверенная сборка: workflow run [#59](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52323225104), успешно завершены MSBuild x64, публикация Injector, PE-проверка обоих бинарников и загрузка artifact. Успешная компиляция не означает, что загрузка DLL и функции анализатора проверены в самой игре.
+GitHub Actions собирает Analyzer DLL (Release x64), публикует self-contained Injector (Windows x64) и объединяет их в artifact `StrafeAnalyzerLocal-Windows-x64`. Последняя проверенная сборка: workflow run [#86](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52342420635), успешно завершены MSBuild x64, публикация Injector, PE-проверка обоих бинарников и загрузка artifact. Успешная компиляция не означает, что загрузка DLL и функции анализатора проверены в самой игре.
 
 ## Текущее состояние
 
