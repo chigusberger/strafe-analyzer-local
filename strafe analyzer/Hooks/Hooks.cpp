@@ -15,6 +15,11 @@ uintptr_t get_virtual(void* class_, unsigned int index)
 
 bool Hooks::Initialize()
 {
+#ifdef _WIN64
+	// x64 callback signatures and target methods are not yet validated.
+	// Refuse hook installation even if a future caller bypasses Interfaces::Initialize.
+	return false;
+#else
 	if (!Interfaces::clientmode || !Interfaces::panel || !Interfaces::surface)
 		return false;
 
@@ -49,6 +54,7 @@ bool Hooks::Initialize()
 	}
 
 	return true;
+#endif
 }
 
 void Hooks::Release()
