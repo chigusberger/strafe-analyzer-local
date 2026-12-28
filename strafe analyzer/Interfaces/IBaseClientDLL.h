@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 #include <cstdio>
+
+void LogMessage(const char* message);
 #include "../Indices/Indices.h"
 
 class C_BaseEntity;
