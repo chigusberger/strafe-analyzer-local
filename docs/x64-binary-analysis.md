@@ -357,3 +357,12 @@ The source now enforces the current research boundary in two places, not just in
 - `IBaseClientDLL::get_client_classes()` returns null on `_WIN64` until the complete `ClientClass`/`RecvProp` layout and callback ABI are proven. The earlier runtime log demonstrated that a class-list pointer was returned and traversed successfully in a prior experiment, but it did not prove all member offsets or callback signatures. This conservative guard prevents feature code from accidentally walking a partially validated structure.
 
 The launcher success dialog and status text were also corrected: successful `LoadLibraryW` only means the module entry point ran. In the current safe-mode build, the analyzer performs diagnostics, installs no hooks, and unloads itself; the menu and feature functions are not available. This avoids telling the user to expect an in-game menu that the current build intentionally cannot create.
+
+
+## x64 field-access boundary audit
+
+The source audit found that `CUserCmd` still exposed provisional offsets through inline accessors even though hook installation and ClientClass traversal were already disabled. These accessors are now fail-closed on `_WIN64`: they return neutral values and do not dereference the provisional field offsets. The original x86 implementations are unchanged.
+
+The same guard was added to `CGlobalVars::frame_time()` and `interval_per_tick()`. This prevents a future feature path from accidentally treating the previously observed pointer/timing values as proof that the full x64 structure layout is correct.
+
+This is a defensive boundary, not a claim that the x64 movement features are implemented. The current x64 build remains diagnostic-only. To restore feature reads, each field must be matched to the actual runtime structure using disassembly and independently validated dataflow, not copied from the x86 SDK.
