@@ -366,3 +366,45 @@ The source audit found that `CUserCmd` still exposed provisional offsets through
 The same guard was added to `CGlobalVars::frame_time()` and `interval_per_tick()`. This prevents a future feature path from accidentally treating the previously observed pointer/timing values as proof that the full x64 structure layout is correct.
 
 This is a defensive boundary, not a claim that the x64 movement features are implemented. The current x64 build remains diagnostic-only. To restore feature reads, each field must be matched to the actual runtime structure using disassembly and independently validated dataflow, not copied from the x86 SDK.
+
+
+## Independent disassembly of ClientMode candidates (2026-12-29)
+
+The supplied `bin(1).zip` was extracted and the x64 `client.dll` was disassembled locally with LLVM objdump. The image matches the previously recorded PE identity (PE32+, ImageBase `0x180000000`, SizeOfImage `0x762000`).
+
+### Static candidate at RVA 0x0E6C80
+
+The bytes at `client.dll + 0x0E6C80` decode as:
+
+```asm
+push rbx
+sub  rsp, 0x30
+movaps [rsp+0x20], xmm6
+mov  rbx, r8
+movaps xmm6, xmm1
+call client.dll + 0x99420
+mov  rcx, rax
+test rax, rax
+jne  +0x0D
+mov  al, 1
+...
+mov  rax, [rax]
+mov  r8, rbx
+movaps xmm1, xmm6
+...
+jmp  qword ptr [rax+0x770]
+```
+
+This is a forwarding wrapper that obtains an object from an internal helper and tail-dispatches through that object's vtable at byte offset `0x770` (slot 238). It does not itself establish that the object is `ClientModeCSNormal`, nor that the method is `CreateMove`. The previous interpretation of this RVA as a proven CreateMove entry is therefore rejected.
+
+### Runtime public VClient slot 21 target at RVA 0x0D6E50
+
+The corresponding image bytes decode as a substantial function with arguments consumed in `EDX`, `R8`, and `R9B`, stack locals, several calls through global interface pointers, and a return. This is not a recognizable minimal CreateMove hook entry. The runtime object was obtained from the `VClient` factory, not from a proven `IClientMode` object. Thus the public VClient vtable slot must not be conflated with ClientMode's vtable.
+
+### Consequence
+
+The static candidate object/RVA and the live public `VClient` interface do not establish the ClientMode object or CreateMove slot. No CreateMove index is selected from this evidence. The earlier constants `kClientModeObjectRva`, `kClientModeVtableRva`, and `kCreateMoveRva` are retained only as historical research notes and must not be used to install hooks. The x64 early-return guard remains mandatory.
+
+### CUserCmd layout
+
+The binary contains RTTI for `CUserCmd`, but RTTI alone supplies inheritance/type identity, not member offsets. The disassembled code above does not access a proven CUserCmd instance. Consequently the provisional offsets previously recorded (`command_number=0x8`, `viewangles=0x10`, `forwardmove=0x1C`, `sidemove=0x20`, `buttons=0x28`, `mousedx=0x3C`, `mousedy=0x3E`) remain unverified and are now guarded from x64 feature access in source. No further safe source change can infer these offsets without a function known to consume a CUserCmd pointer and enough complete dataflow to identify each field.
