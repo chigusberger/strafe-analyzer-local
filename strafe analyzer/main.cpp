@@ -144,7 +144,11 @@ DWORD WINAPI initialize(void* instance)
 
 		if (!interfaces_ready)
 		{
+			#ifdef _WIN64
+			LogMessage("x64 safe-mode initialization stopped; no hooks were installed.");
+#else
 			LogMessage("Interface discovery timed out; no hooks were installed.");
+#endif
 			UnloadCurrentModule(module);
 			return 0;
 		}
