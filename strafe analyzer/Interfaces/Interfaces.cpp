@@ -138,6 +138,36 @@ bool Interfaces::Initialize()
 		globals = nullptr;
 		return false;
 	}
+
+	// Validate the client-class/RecvTable chain before Netvars traverses it.
+	// A bad interface slot or mismatched binary must fail initialization,
+	// rather than dereferencing an arbitrary address from the game process.
+	auto clientClass = client->get_client_classes();
+	size_t classCount = 0;
+	for (; clientClass && classCount < 1024; ++classCount)
+	{
+		if (!IsReadableRange(clientClass, sizeof(ClientClass)))
+			return false;
+
+		const auto recvTable = clientClass->m_pRecvTable;
+		if (recvTable)
+		{
+			if (!IsReadableRange(recvTable, sizeof(RecvTable)))
+				return false;
+
+			if (recvTable->m_nProps > 0 &&
+				(!recvTable->m_pProps || !IsReadableRange(recvTable->m_pProps, sizeof(RecvProp))))
+				return false;
+
+			if (recvTable->m_pNetTableName &&
+				!IsReadableRange(recvTable->m_pNetTableName, 1))
+				return false;
+		}
+
+		clientClass = clientClass->m_pNext;
+	}
+	if (!clientClass || classCount == 0 || classCount >= 1024)
+		return false;
 #else
 	const auto client_vtable = *reinterpret_cast<uintptr_t**>(client);
 	if (!client_vtable || !client_vtable[10])
