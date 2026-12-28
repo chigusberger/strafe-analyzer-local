@@ -15,7 +15,7 @@
 #include "../Analyzer/Features/RouteTool.h"
 #include "../Analyzer/Features/VelocityGraph.h"
 
-#ifdef _WIN64
+#if defined(_M_X64)
 void Hooks::PaintTraverse::Hook(IPanel* self, unsigned int panel, bool force_repaint, bool allow_force)
 {
 	PaintTraverse_original(self, panel, force_repaint, allow_force);
