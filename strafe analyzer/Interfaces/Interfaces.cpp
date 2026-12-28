@@ -77,7 +77,7 @@ bool Interfaces::Initialize()
 	engine = seek_interface<IVEngineClient>("engine.dll", "VEngineClient");
 	panel = seek_interface<IPanel>("vgui2.dll", "VGUI_Panel");
 	surface = seek_interface<ISurface>("vguimatsurface.dll", "VGUI_Surface");
-	convar = seek_interface<IConVar>("materialsystem.dll", "VEngineCvar");
+	convar = seek_interface<IConVar>("vstdlib.dll", "VEngineCvar");
 	debugoverlay = seek_interface<IVDebugOverlay>("engine.dll", "VDebugOverlay");
 	input = seek_interface<IInputSystem>("inputsystem.dll", "InputSystemVersion");
 
