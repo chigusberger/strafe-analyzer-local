@@ -26,9 +26,21 @@ if (-not $msbuild) {
     throw "MSBuild was not found. Install Visual Studio 2022 with the Desktop development with C++ workload."
 }
 
+Write-Host "Restoring NuGet packages..."
+& $msbuild.Source $solution /t:Restore /p:RestorePackagesConfig=true "/p:Configuration=$Configuration" /p:Platform=x86 /verbosity:minimal
+if ($LASTEXITCODE -ne 0) {
+    throw "NuGet restore failed with exit code $LASTEXITCODE"
+}
+
+Write-Host "Building $Configuration|x86 (project platform Win32)..."
 & $msbuild.Source $solution /m "/p:Configuration=$Configuration" /p:Platform=x86 /verbosity:minimal
 if ($LASTEXITCODE -ne 0) {
     throw "MSBuild failed with exit code $LASTEXITCODE"
 }
 
-Write-Host "Build completed. Expected output: Release\strafe analyzer.dll"
+$output = Join-Path $PSScriptRoot "x86\$Configuration\strafe analyzer.dll"
+if (-not (Test-Path $output)) {
+    throw "Build reported success, but expected DLL was not found at: $output"
+}
+
+Write-Host "Build completed: $output"
