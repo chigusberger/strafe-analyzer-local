@@ -1,0 +1,78 @@
+# CS:S x64 binary analysis — initial inventory
+
+Date: 2026-12-28  
+Repository branch: `develop`  
+Purpose: static reconnaissance for a local-only Strafe Analyzer port. This document records observations from the user-supplied Steam installation archives; it does not claim runtime compatibility.
+
+## Inputs and architecture
+
+The supplied archives contain two distinct trees:
+
+- Base game `bin/x64/` from `bin.zip`.
+- Game client `bin/x64/` from `bin(1).zip`.
+
+The PE COFF machine field for all listed x64 modules is `0x8664` (AMD64); the optional-header magic is `0x20B` (PE32+). The supplied `cstrike_win64.exe` also reports `0x8664`. The parallel `bin/client.dll` and `bin/server.dll` files in the second archive are 32-bit, while the `bin/x64/` copies are 64-bit. This confirms that the installation contains parallel x86 and x64 binaries; the analyzer must use the x64 tree when injected into `cstrike_win64.exe`.
+
+## Key x64 modules
+
+| Module | Size (bytes) | SHA-256 |
+|---|---:|---|
+| `client.dll` | 6,735,512 | `393d199fb60da6b2333b7f610b175b5b682cfd0e3ed3cd672bb17fbea66d5613` |
+| `server.dll` | 7,888,536 | `5dd40ac953a64f7a865333c2d13d42b6c8b10123ff0cc9b0513e78aed67fad6c` |
+| `engine.dll` | 5,090,456 | `4f6edd07d2555e19a6ab84d66a9efe595e4e8dd89795c2715e5cf8a34b182d22` |
+| `inputsystem.dll` | 252,568 | `5a61e473c9e8c59103edcd97ceb95d08174ac2036564a44a7323eb7233513beb` |
+| `vgui2.dll` | 542,360 | `aeb4842f13f3b65d4b360704f65f26f73329a6d857edff395a383ca74f35f25c` |
+| `vguimatsurface.dll` | 1,198,232 | `f5a6a0344b06a1cc40aa9a9ad43105655a94147708682ada769e85258b55ec87` |
+| `GameUI.dll` | 2,077,848 | `377f1101ba675a76f24fcac1aeaae5db981da5f1a1aa6a63be8df1cabd32e798` |
+| `ServerBrowser.dll` | 1,303,192 | `a246b677f25eb6e47be8827291a5eb3557b1151c003b0e899c808cd120e761dc` |
+
+The x64 client exports `CreateInterface` and `cvar`. The engine, VGUI and input modules inspected also export `CreateInterface`. This is consistent with resolving public Source interfaces through their module factories rather than reusing old absolute x86 addresses.
+
+## Interface version strings observed
+
+Strings in the x64 client and related modules include:
+
+- Client: `VClient017`, `VClientEntityList003`, `VClientPrediction001`.
+- Engine: `VEngineClient014`, `VEngineModel016`, `VEngineRenderView014`, `VEngineCvar004`, `VDebugOverlay003`.
+- Input: `InputSystemVersion001`.
+- VGUI: `VGUI_Panel009`, `VGUI_Surface030`, `VGUI_Input005`, `VGUI_Scheme010`.
+- Game UI: `GameUI011`.
+
+These are observed strings, not yet proof that every factory returns a non-null interface at runtime. The current `seek_interface` implementation probes numbered versions, so these names are compatible with its lookup strategy. Module names are case-insensitive on Windows; the x64 installation uses `GameUI.dll` and `ServerBrowser.dll`.
+
+## Client RTTI / symbol clues
+
+The x64 `client.dll` contains decorated RTTI names:
+
+- `.?AVCUserCmd@@`
+- `.?AVIClientMode@@`
+- `.?AVClientModeShared@@`
+- `.?AVClientModeCSNormal@@`
+- `.?AVCInput@@`
+
+It also contains interface/version strings and the Source client build path under `rel_multiplayer_win64`. These findings confirm that the relevant class metadata is present in the x64 client image. They do **not** reveal object addresses, vtable indices, field offsets, or a safe hook target by themselves.
+
+A first disassembly of the exported `CreateInterface` entry confirms a 64-bit factory implementation using RIP-relative addressing and pointer-sized registry nodes. This is a useful baseline for future x64 analysis; it is not a signature for ClientMode or CGlobalVars.
+
+## Implications for the port
+
+1. Keep module/interface discovery based on `GetModuleHandleA` + `GetProcAddress("CreateInterface")` where the interface is public and the returned interface version is confirmed.
+2. Do not carry forward the legacy x86 `A3 imm32` global-variable scan. It cannot be used as-is in x64 code; x64 references are commonly RIP-relative and must be decoded with instruction-aware logic.
+3. Do not treat the current x64 `CUserCmd` offsets in `Indices.cpp` as verified. RTTI presence does not establish layout. Validate the structure against actual code paths and access patterns in this exact binary.
+4. Do not infer ClientMode from the old x86 `client_vtable[10] + 0x5` expression. The x64 object construction and pointer indirection must be derived from this build.
+5. The x64 early return in `Interfaces::Initialize` remains intentional. It prevents the DLL from installing hooks while ABI details are unknown.
+
+## Next engineering steps
+
+- Build a reproducible PE/RTTI inspection utility or use an instruction-aware disassembler to map the x64 class metadata and references.
+- Resolve public interfaces first, checking each returned pointer and its vtable before use.
+- Trace the x64 client initialization path to locate ClientMode and global timing data without assuming x86 instruction encodings.
+- Derive vtable indices from the actual x64 vtables for the exact hooked interfaces.
+- Derive and validate `CUserCmd`, `CGlobalVars`, entity subobject offsets, and all callback signatures.
+- Only after these checks should the fail-closed guard be removed. Follow with a local `-insecure` runtime test and CI build.
+
+## Build status
+
+GitHub Actions run [#59](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52323225104) completed successfully. Its steps included NuGet restore, Analyzer DLL Release x64 build, self-contained x64 Injector publish, PE x64 validation, and artifact upload. Artifact: `StrafeAnalyzerLocal-Windows-x64`.
+
+A successful compile and PE-header check establish architecture/build packaging only. They do not establish successful injection, hook compatibility, or correct analyzer behavior in the live game.
