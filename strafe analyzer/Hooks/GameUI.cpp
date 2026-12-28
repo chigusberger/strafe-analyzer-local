@@ -11,9 +11,9 @@ void OnConnectToServer(int ip, int connectionPort, int queryPort)
 }
 
 #if defined(_M_X64)
-void Hooks::GameUI::Hook(IGameUI* self, const char* game, int IP, int connectionPort, int queryPort)
+void Hooks::GameUI::Hook(void* self, const char* game, int IP, int connectionPort, int queryPort)
 {
-	GameUI_original(self, game, IP, connectionPort, queryPort);
+	GameUI_original(static_cast<IGameUI*>(self), game, IP, connectionPort, queryPort);
 #else
 void __stdcall Hooks::GameUI::Hook(const char* game, int IP, int connectionPort, int queryPort)
 {
