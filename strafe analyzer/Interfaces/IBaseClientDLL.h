@@ -72,7 +72,6 @@ static_assert(offsetof(RecvProp, m_pVarName) == 0x00);
 static_assert(offsetof(RecvProp, m_RecvType) == 0x08);
 static_assert(offsetof(RecvProp, m_pExtraData) == 0x18);
 static_assert(offsetof(RecvProp, m_pArrayProp) == 0x20);
-static_assert(offsetof(RecvProp, m_pArrayDataTable) == 0x40); // intentionally absent in this SDK variant
 static_assert(offsetof(RecvProp, m_pDataTable) == 0x40);
 static_assert(offsetof(RecvProp, m_Offset) == 0x48);
 static_assert(offsetof(RecvProp, m_ElementStride) == 0x4C);
