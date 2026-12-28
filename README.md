@@ -1,66 +1,57 @@
-# Strafe Analyzer
-[![CS:GO + CS:Source](https://img.shields.io/badge/game-CS:GO%20+%20CS:Source-yellow.svg?style=plastic)](https://store.steampowered.com/app/730/CounterStrike_Global_Offensive/) 
-[![Windows](https://img.shields.io/badge/platform-Windows-0078d7.svg?style=plastic)](https://en.wikipedia.org/wiki/Microsoft_Windows) 
-[![issues](https://img.shields.io/github/issues/spicy/StrafeAnalyzer.svg?style=plastic)](https://github.com/spicy/StrafeAnalyzer/issues)
-[![C++](https://img.shields.io/badge/language-C%2B%2B-%23f34b7d.svg?style=plastic)](https://en.wikipedia.org/wiki/C%2B%2B) 
-[![x86](https://img.shields.io/badge/arch-x86-red.svg?style=plastic)](https://en.wikipedia.org/wiki/X86)
-[![PayPal](https://img.shields.io/badge/donate-PayPal-104098.svg?style=plastic&logo=PayPal)](https://paypal.me/spicycurrey)
-[![Patreon](https://img.shields.io/badge/support%20me-Patreon-104098.svg?style=plastic&logo=Patreon)](https://www.patreon.com/spicycurrey)
+# Strafe Analyzer Local
 
-(Deprecated) Free software for **CS:GO and CS:S**. Designed as a [Dynamic-link library](https://en.wikipedia.org/wiki/Dynamic-link_library) (DLL) which is loaded into either game process.
+Локальная производная версия Strafe Analyzer для тренировок в Counter-Strike: Source.
 
-This is a practice tool that promotes legit movement by telling the user how to improve. The tool analyzes player inputs and shows how to improve with various methods, such as statistics, and realtime graphs / comparisons. The Strafe Analyzer allows competitive players get precise data on how to improve their movement. 
+> **Статус: разработка.** На текущем этапе исходный анализатор ещё не подтверждён сборкой и не проверен в реальной CS:S. Launcher и готовый комплект для запуска пока не реализованы. Не используйте этот репозиторий как готовый релиз.
 
-## Features
-*   **Strafe Trainer** - displays a realtime graph on the players screen of the clients delta yaw, as well as the perfect yaw. (shows how fast to move your mouse).
-*   **Sync Trainer** - displays a history of previous keyswitches. (shows if you pressed your keys late or early compared to your mouse direction).
-*   **Velocity Graph** - displays a graph of the players velocity. (Also able to compare your velocity to any recorded dataset... *Realtime comparisons with replay bots ( ͡° ͜ʖ ͡°)*).
-*   **Record** - records ingame movement (Viewangles, keypresses, etc..) that can be analyzed later (*helpful for record analysis, visualizing cheaters inputs for bans, etc*).
-*   **Sensitivity recommendation** - calculates how much the player should increase or decrease their sensitivity in order to bring their strafe speed closer to the correct value (on avg).
-*   **Deadzone Visualizer** - draws an arrow towards the players true velocity direction (for movement styles), and visualizes Deadzones (the angles in which a delta yaw results in 0 speedgain).
-*   **Mouse/Key direction indicator** - graphs mouse/key direction to visualize key imperfections.
-*   **Strafe Range** - finds the total range necessary in order to learn how to do a specific # of strafes per jump. (Finds the total angle of your strafe *before* changing directions *assuming you are moving your mouse at the perfect speed*).
-*   **TAS Jump Prediction** - shows the players furthest uncrouched landing position (1tick strafer distance).
-*   **Show Movement Vectors** - draws the players movement vectors as unit vectors on the screen. (Viewangle, Velocity direction, Acceleration direction, Deadzones).
-*   **Strafe Delta** - times how many ticks it takes to reach at least 80% of perfangle after changing directions.
-*   **Show Keys** - displays current movement key states, as well as mouse direction.
-*   **Fps_Max check** - tells you when your fps_max is set to a value that decreases speedgain.
-*   **+ Other misc statistics :)**
+## Цель проекта
 
-<details>
+Подготовить автономную версию на основе оригинального открытого исходного кода:
+- сохранить существующие функции анализатора, особенно Sync Trainer и его оценку переключений A/D;
+- исключить обязательную авторизацию, сетевой загрузчик, удалённую загрузку DLL и серверную зависимость автора;
+- добавить собственный понятный локальный Launcher после проверки исходной DLL;
+- предназначить программу только для локальной тренировки.
 
-*   **+ changeable UI positions for most features** 
+## Платформа и сборка
 
-</details>
+- Windows 10/11 x64
+- Counter-Strike: Source (Steam), игровой процесс x86
+- Visual Studio 2022, MSVC v143
+- C++17
+- Конфигурация проекта: Release / Win32
 
-This is an incomplete port from the previous Strafe Analyzer, so some of the features may not be available in the source code. If you notice a missing feature and want to see its old implementation, reach out to me specifically.
+### Требования
 
-### Download
+Установите Visual Studio 2022 с workload **Desktop development with C++** и компонентами MSVC v143 и Windows 10/11 SDK.
 
-Download the [latest release](https://github.com/spicy/StrafeAnalyzer/releases/latest) of my loader to have access to the analyzer.
+### Сборка
 
-### Building the .dll
+Из корня репозитория запустите в Developer PowerShell for VS 2022:
 
-Build in release/x86 in Visual Studio.
+```powershell
+.\build.ps1 -Configuration Release
+```
 
-## FAQ
-### How do I open menu?
-Press <kbd>INSERT</kbd> while in either game.
+Скрипт собирает существующее решение через MSBuild, используя конфигурацию решения `Release|x86`, которая отображается на платформу проекта Win32.
 
-### How do I get into -insecure?
-Open CS:GO/CS:S Properties in Steam. Click "Set Launch Options" and paste *-insecure* inside. VAC will not be loaded once your game starts.
+Также настроен GitHub Actions workflow для автоматической сборки Release Win32 при push в ветку `develop`. Результат будет опубликован как workflow artifact только после успешной сборки.
 
-### What hooking method does the Analyzer use?
-The current hooking method is MinHook (trampoline).
+## Текущее состояние
 
-### Screenshot of the Analyzer's loader (1.1) as of (12/3/2020)
-![Analyzer 1.1](https://github.com/spicy/StrafeAnalyzer/blob/master/loader.png?raw=true)
+- [x] Создана рабочая ветка `develop`.
+- [x] Добавлен скрипт локальной сборки.
+- [x] Добавлена автоматическая сборка Windows Release Win32.
+- [ ] Подтвердить успешную сборку исходной DLL.
+- [ ] Устранить обязательные сетевые и серверные зависимости.
+- [ ] Проверить и исправить сохранение конфигурации.
+- [ ] Реализовать локальный Launcher.
+- [ ] Проверить Sync Trainer и Show Keys в CS:S.
+- [ ] Подготовить релизный комплект.
 
-## Acknowledgments
+## Безопасность и режим использования
 
-*   [rumour](https://github.com/rumoura) for helping setup the base in its early stages.
+Проект предназначен только для локальной тренировки. Используйте CS:S с параметром запуска `-insecure` и собственный LAN-сервер с `sv_lan 1`. Проект не должен обходить VAC или другие античиты, скрывать DLL, автоматизировать игровые нажатия либо работать на VAC-защищённых серверах.
 
-## License
-> Copyright (c) 2022-2024 Daniel Currey
+## Лицензия
 
-This project is licensed under the [MIT License](https://opensource.org/licenses/mit-license.php) - see the [LICENSE](https://github.com/spicy/StrafeAnalyzer/LICENSE) file for details.
+Производная работа распространяется на условиях MIT. Сохраняйте исходное уведомление об авторских правах и текст лицензии в файле [LICENSE](LICENSE).
