@@ -10,7 +10,7 @@ internal sealed class MainForm : Form
     private readonly TextBox gamePath = new() { ReadOnly = true, Dock = DockStyle.Fill };
     private readonly TextBox dllPath = new() { ReadOnly = true, Dock = DockStyle.Fill };
     private readonly ComboBox processPicker = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
-    private readonly Label status = new() { AutoSize = true, Text = "Выберите установленную CS:S, DLL и запустите игру вручную." };
+    private readonly Label status = new() { AutoSize = true, Text = "Ожидание настройки локального Injector." };
     private readonly Button injectButton = new() { Text = "Загрузить Analyzer DLL", AutoSize = true, Enabled = false };
     private readonly Button browseGameButton = new() { Text = "Обзор…", AutoSize = true };
     private readonly Button browseDllButton = new() { Text = "Обзор…", AutoSize = true };
@@ -82,6 +82,7 @@ internal sealed class MainForm : Form
         for (var i = 0; i < 9; i++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(layout);
+        ApplyTheme(layout);
 
         browseGameButton.Click += (_, _) => BrowseGame();
         browseDllButton.Click += (_, _) => BrowseDll();
@@ -94,6 +95,42 @@ internal sealed class MainForm : Form
         RestorePaths();
         RefreshProcesses();
         monitor.Start();
+    }
+
+
+    private static void ApplyTheme(Control parent)
+    {
+        foreach (Control control in parent.Controls)
+        {
+            control.ForeColor = Color.FromArgb(176, 195, 216);
+            if (control is TextBox textBox)
+            {
+                textBox.BackColor = Color.FromArgb(13, 19, 29);
+                textBox.BorderStyle = BorderStyle.FixedSingle;
+            }
+            else if (control is ComboBox combo)
+            {
+                combo.BackColor = Color.FromArgb(13, 19, 29);
+                combo.FlatStyle = FlatStyle.Flat;
+            }
+            else if (control is Button button)
+            {
+                button.FlatStyle = FlatStyle.Flat;
+                button.FlatAppearance.BorderColor = Color.FromArgb(75, 96, 119);
+                button.BackColor = Color.FromArgb(15, 23, 35);
+                button.ForeColor = Color.FromArgb(244, 181, 54);
+            }
+            else if (control is CheckBox checkBox)
+            {
+                checkBox.BackColor = Color.Transparent;
+                checkBox.ForeColor = Color.FromArgb(244, 181, 54);
+            }
+            else if (control is Label label)
+            {
+                label.BackColor = Color.Transparent;
+            }
+            if (control.HasChildren) ApplyTheme(control);
+        }
     }
 
     private string SettingsPath => Path.Combine(
@@ -230,7 +267,7 @@ internal sealed class MainForm : Form
         if (alreadyLoaded)
             status.Text = $"Analyzer DLL уже загружена в CS:S (PID {SelectedGame!.Id}).";
         else if (processSelected)
-            status.Text = $"Обнаружена CS:S (PID {SelectedGame!.Id}). Можно загрузить DLL.";
+            status.Text = autoAllowed ? $"CS:S обнаружена (PID {SelectedGame!.Id}); автоинъекция включена." : $"CS:S обнаружена (PID {SelectedGame!.Id}); можно загрузить DLL после подтверждения -insecure.";
     }
 
     private void InjectAnalyzer()
