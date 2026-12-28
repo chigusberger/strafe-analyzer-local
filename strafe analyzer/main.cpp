@@ -40,7 +40,7 @@ void LogMessage(const char* message)
 	GetLocalTime(&now);
 	char line[1200] = {};
 	const auto written = sprintf_s(line,
-		"[%04u-%02u-%02u %02u:%02u:%02u.%03u] %s\\r\\n",
+		"[%04u-%02u-%02u %02u:%02u:%02u.%03u] %s\r\n",
 		now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute,
 		now.wSecond, now.wMilliseconds, message);
 	if (written > 0)
