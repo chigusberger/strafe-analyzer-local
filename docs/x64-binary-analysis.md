@@ -132,3 +132,12 @@ The `CUserCmd` RTTI record confirms that the type exists and has a vftable. It d
 ### Consequence
 
 This pass narrows the ClientMode investigation: the concrete class and its inheritance metadata are now identified, and the x64 secondary-base offsets are directly evidenced. The remaining hard problem is locating the live instance and mapping the correct virtual method slots and command/global layouts from executable code. Keep the x64 fail-closed guard enabled until those are independently validated.
+
+
+## Runtime investigation update (2026-12-28)
+
+A user-provided log from the supplied CS:S x64 build confirms that the resolver found the expected PE fingerprint, a live ClientMode object and CreateMove slot, and a plausible CGlobalVars pointer/timing layout. The native `GetAllClasses` call returned a full 64-bit process pointer. The ClientClass chain contained 200 nodes and terminated at a null `m_pNext`; the log reached “ClientClass and RecvTable chain validated” and then “Interfaces and hooks initialized successfully”.
+
+The game subsequently exited after hook initialization. This establishes that the crash is not caused by the old early interface-discovery failure. It also means the previous runtime hook activation was premature. The current source therefore restores a fail-closed x64 path before any netvar traversal or hook installation. The log does not isolate a single crashing instruction: possible remaining causes include the legacy `RecvProp` layout, nested RecvTable interpretation, CUserCmd field offsets, hook calling conventions, panel/surface vtable indices, and Entity vtable/member assumptions. These must be checked independently instead of enabling all hooks together.
+
+A full-width return type is now used for `GetAllClasses`; no RVA rebasing heuristic is performed for this build because the runtime log proves that the function returns a normal process pointer. The x64 runtime hooks remain disabled until all accessed structures and callback signatures have evidence.
