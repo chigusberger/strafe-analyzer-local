@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <cstdio>
 #include "../Indices/Indices.h"
 
 class C_BaseEntity;
@@ -69,14 +70,36 @@ public:
 		// This CS:S x64 build returns the client-class head as a 32-bit RVA
 		// (the implementation loads the low DWORD of its module-relative
 		// global pointer). Rebase it before treating it as a process pointer.
-		using original_fn = uint32_t(__fastcall*)(IBaseClientDLL*);
-		const auto classListRva =
-			(*reinterpret_cast<original_fn**>(this))[Indices::get_client_classes](this);
-		const auto clientModule = GetModuleHandleA("client.dll");
-		if (!clientModule || classListRva == 0 || classListRva >= 0x762000)
+		using original_fn = uintptr_t(__fastcall*)(IBaseClientDLL*);
+		const auto vtable = *reinterpret_cast<uintptr_t**>(this);
+		if (!vtable || !vtable[Indices::get_client_classes])
 			return nullptr;
-		return reinterpret_cast<ClientClass*>(
-			reinterpret_cast<uintptr_t>(clientModule) + classListRva);
+
+		const auto function = vtable[Indices::get_client_classes];
+		const auto rawResult = reinterpret_cast<original_fn>(function)(this);
+		char diagnostic[256] = {};
+		sprintf_s(diagnostic,
+			"GetAllClasses x64: interface=%p vtable=%p slot=%u function=%p rawResult=0x%llX",
+			static_cast<void*>(this), static_cast<void*>(vtable),
+			Indices::get_client_classes, reinterpret_cast<void*>(function),
+			static_cast<unsigned long long>(rawResult));
+		LogMessage(diagnostic);
+
+		if (!rawResult)
+			return nullptr;
+
+		// Some Source branches return a normal process pointer; others keep
+		// module-relative class-list storage. Accept either representation,
+		// but never manufacture a pointer outside the validated client image.
+		if (rawResult < 0x762000)
+		{
+			const auto clientModule = GetModuleHandleA("client.dll");
+			if (!clientModule)
+				return nullptr;
+			return reinterpret_cast<ClientClass*>(
+				reinterpret_cast<uintptr_t>(clientModule) + rawResult);
+		}
+		return reinterpret_cast<ClientClass*>(rawResult);
 #else
 		using original_fn = ClientClass * (__thiscall*)(IBaseClientDLL*);
 		return (*reinterpret_cast<original_fn**>(this))[Indices::get_client_classes](this);
