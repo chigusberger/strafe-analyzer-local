@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+#include <cstdio>
 #include <string>
 #include <Windows.h>
 
@@ -15,62 +16,50 @@
 #include "CGlobalVars.h"
 #include "IGameUI.h"
 
-
-namespace Interfaces 
+namespace Interfaces
 {
 	template< typename T >
 	T* seek_interface(char* mod, char* interf, bool print = false, bool seek = true)
 	{
-		typedef T* (*CreateInterfaceFn)(const char* szName, int iReturn);
-		CreateInterfaceFn CreateInterface = CreateInterfaceFn(GetProcAddress(GetModuleHandleA(mod), ("CreateInterface")));
+		const auto module = GetModuleHandleA(mod);
+		if (!module)
+			return nullptr;
 
-		std::string s_interface_version = "0";
+		using CreateInterfaceFn = T * (*)(const char*, int);
+		const auto create_interface = reinterpret_cast<CreateInterfaceFn>(
+			GetProcAddress(module, "CreateInterface"));
+		if (!create_interface)
+			return nullptr;
 
+		std::string version_prefix = "0";
 		if (seek)
 		{
-			for (auto i = 0; i <= 99; i++)
+			for (int i = 0; i <= 99; ++i)
 			{
-				std::string s_interface = interf;
-				s_interface += s_interface_version;
-				s_interface += std::to_string(i);
+				std::string interface_name = interf;
+				interface_name += version_prefix;
+				interface_name += std::to_string(i);
 
-				T* funcPtr = CreateInterface(s_interface.c_str(), NULL);
-
-				if (funcPtr != nullptr)
+				if (auto* result = create_interface(interface_name.c_str(), 0))
 				{
 					if (print)
-						printf(" -- Found interface pointer for '%s' ==> 0x%p\n", s_interface.c_str(), funcPtr);
-					return funcPtr;
+						std::printf(" -- Found interface pointer for '%s' ==> 0x%p\n", interface_name.c_str(), result);
+					return result;
 				}
 
-				if (i == 99 && s_interface_version == "0")
+				if (i == 99 && version_prefix == "0")
 				{
-					s_interface_version = "00";
-					i = 0;
-				}
-				else if (i == 99 && s_interface_version == "00")
-				{
-					return nullptr;
+					version_prefix = "00";
+					i = -1;
 				}
 			}
-		}
-		else
-		{
-			T* ptr = CreateInterface(interf, 0);
-
-			if (ptr)
-			{
-				if (print)
-					printf(" -- Found interface pointer for '%s' ==> 0x%p\n", interf, ptr);
-				return ptr;
-			}
-			else
-			{
-				return nullptr;
-			}
+			return nullptr;
 		}
 
-		return nullptr;
+		auto* result = create_interface(interf, 0);
+		if (print && result)
+			std::printf(" -- Found interface pointer for '%s' ==> 0x%p\n", interf, result);
+		return result;
 	}
 
 	extern IBaseClientDLL* client;
