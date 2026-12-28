@@ -73,7 +73,7 @@ The x64 callback declarations and trampoline calls have now been split from the 
 - `ISurface::LockCursor` — explicit surface pointer.
 - `IGameUI::OnConnectToServer` — explicit game UI pointer and four method arguments.
 
-The CreateMove hook now preserves the original method's boolean return value and calls the original only once when the command is null/invalid. PaintTraverse also now stops after handling the matching panel instead of falling through into the next switch case. These are source-level ABI/control-flow corrections; they do not prove that the selected vtable indices or the actual target functions are correct for this game build. The fail-closed initialization guard remains enabled.
+The CreateMove hook now preserves the original method's boolean return value and calls the original only once when the command is null/invalid. PaintTraverse also now stops after handling the matching panel instead of falling through into the next switch case. These are source-level ABI/control-flow corrections; they do not prove that the selected vtable indices or the actual target functions are correct for this game build. The Sync Trainer history cap was also corrected: its previous subtraction-based trimming loop had a negative loop bound and never discarded old entries; the updated implementation safely trims to the configured count and guards an empty tick history. The fail-closed initialization guard remains enabled.
 
 ## Next engineering steps
 
@@ -86,6 +86,6 @@ The CreateMove hook now preserves the original method's boolean return value and
 
 ## Build status
 
-GitHub Actions run [#59](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52323225104) completed successfully. Its steps included NuGet restore, Analyzer DLL Release x64 build, self-contained x64 Injector publish, PE x64 validation, and artifact upload. Artifact: `StrafeAnalyzerLocal-Windows-x64`.
+GitHub Actions run [#86](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52342420635) completed successfully. Its steps included NuGet restore, Analyzer DLL Release x64 build, self-contained x64 Injector publish, PE x64 validation, and artifact upload. Artifact: `StrafeAnalyzerLocal-Windows-x64`.
 
 A successful compile and PE-header check establish architecture/build packaging only. They do not establish successful injection, hook compatibility, or correct analyzer behavior in the live game.
