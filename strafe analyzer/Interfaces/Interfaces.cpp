@@ -3,6 +3,9 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
+
+void LogMessage(const char* message);
 
 IBaseClientDLL* Interfaces::client = nullptr;
 IVEngineClient* Interfaces::engine = nullptr;
@@ -88,7 +91,11 @@ bool Interfaces::Initialize()
 #ifdef _WIN64
 	const auto clientModule = GetModuleHandleA("client.dll");
 	if (!IsExpectedCssClientBuild(clientModule))
+	{
+		LogMessage("Unsupported client.dll PE fingerprint; x64 resolver refused to continue.");
 		return false;
+	}
+	LogMessage("CS:S x64 client.dll fingerprint validated.");
 
 	const auto clientBase = reinterpret_cast<uintptr_t>(clientModule);
 	const auto expectedVtable = clientBase + kClientModeVtableRva;
@@ -108,8 +115,10 @@ bool Interfaces::Initialize()
 		clientModeVtable[Indices::create_move_idx] != expectedCreateMove)
 	{
 		clientmode = nullptr;
+		LogMessage("ClientModeCSNormal object/vtable validation failed.");
 		return false;
 	}
+	LogMessage("ClientModeCSNormal object and CreateMove slot validated.");
 
 	// CHLClient stores the CGlobalVarsBase pointer supplied during client
 	// connection at this RIP-relative global. Its use sites read curtime at
@@ -118,12 +127,16 @@ bool Interfaces::Initialize()
 	const auto globalsSlot = reinterpret_cast<CGlobalVars**>(
 		clientBase + kGlobalVarsPointerRva);
 	if (!IsReadableRange(globalsSlot, sizeof(*globalsSlot)))
+	{
+		LogMessage("CGlobalVars pointer slot is not readable.");
 		return false;
+	}
 
 	globals = *globalsSlot;
 	if (!IsReadableRange(globals, 0x20))
 	{
 		globals = nullptr;
+		LogMessage("CGlobalVars pointer is null or unreadable.");
 		return false;
 	}
 
@@ -136,8 +149,10 @@ bool Interfaces::Initialize()
 		intervalPerTick < 0.001f || intervalPerTick > 0.1f)
 	{
 		globals = nullptr;
+		LogMessage("CGlobalVars timing fields failed sanity checks.");
 		return false;
 	}
+	LogMessage("CGlobalVars pointer and timing fields validated.");
 
 	// Validate the client-class/RecvTable chain before Netvars traverses it.
 	// A bad interface slot or mismatched binary must fail initialization,
@@ -147,31 +162,70 @@ bool Interfaces::Initialize()
 	for (; clientClass && classCount < 1024; ++classCount)
 	{
 		if (!IsReadableRange(clientClass, sizeof(ClientClass)))
+		{
+			LogMessage("ClientClass node is not readable.");
 			return false;
+		}
+
+		char classInfo[256] = {};
+		sprintf_s(classInfo, "ClientClass[%zu]: node=%p name=%p recvTable=%p next=%p id=%d",
+			classCount, clientClass, clientClass->m_pNetworkName, clientClass->m_pRecvTable,
+			clientClass->m_pNext, clientClass->m_ClassID);
+		LogMessage(classInfo);
 
 		const auto recvTable = clientClass->m_pRecvTable;
 		if (recvTable)
 		{
 			if (!IsReadableRange(recvTable, sizeof(RecvTable)))
+			{
+				LogMessage("RecvTable pointer is not readable.");
 				return false;
+			}
+
+			char recvInfo[256] = {};
+			sprintf_s(recvInfo, "RecvTable fields: props=%p count=%d decoder=%p name=%p",
+				recvTable->m_pProps, recvTable->m_nProps, recvTable->m_pDecoder,
+				recvTable->m_pNetTableName);
+			LogMessage(recvInfo);
+
+			char recvBytes[256] = "RecvTable first 64 bytes:";
+			size_t used = strlen(recvBytes);
+			const auto rawTable = reinterpret_cast<const uint8_t*>(recvTable);
+			for (size_t byte = 0; byte < 64 && used + 4 < sizeof(recvBytes); ++byte)
+				used += static_cast<size_t>(sprintf_s(recvBytes + used, sizeof(recvBytes) - used,
+					" %02X", rawTable[byte]));
+			LogMessage(recvBytes);
 
 			if (recvTable->m_nProps < 0 || recvTable->m_nProps > 4096)
+			{
+				LogMessage("RecvTable count does not match the legacy layout; x64 netvar traversal is blocked.");
 				return false;
+			}
 
 			if (recvTable->m_nProps > 0 &&
 				(!recvTable->m_pProps || !IsReadableRange(
 					recvTable->m_pProps, sizeof(RecvProp) * static_cast<size_t>(recvTable->m_nProps))))
+			{
+				LogMessage("RecvProp array pointer/size failed validation.");
 				return false;
+			}
 
 			if (recvTable->m_pNetTableName &&
 				!IsReadableRange(recvTable->m_pNetTableName, 1))
+			{
+				LogMessage("RecvTable name pointer is not readable.");
 				return false;
+			}
 		}
 
 		clientClass = clientClass->m_pNext;
 	}
 	if (clientClass || classCount == 0 || classCount >= 1024)
+	{
+		LogMessage("ClientClass chain is empty, unterminated or exceeds the safety limit.");
 		return false;
+	}
+	LogMessage("ClientClass and RecvTable chain validated.");
 #else
 	const auto client_vtable = *reinterpret_cast<uintptr_t**>(client);
 	if (!client_vtable || !client_vtable[10])
