@@ -260,6 +260,7 @@ internal sealed class MainForm : Form
         var gameSelected = IsValidCssFolder(gamePath.Text);
         var dllSelected = File.Exists(dllPath.Text);
         var processSelected = SelectedGame is not null;
+        var autoAllowed = autoInject.Checked && insecureAck.Checked;
         var alreadyLoaded = processSelected && loadedPids.Contains(SelectedGame!.Id);
         injectButton.Enabled = gameSelected && dllSelected && processSelected && !alreadyLoaded && insecureAck.Checked;
         autoInject.Enabled = gameSelected && dllSelected;
