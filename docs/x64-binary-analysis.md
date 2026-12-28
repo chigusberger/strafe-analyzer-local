@@ -331,3 +331,20 @@ Build #171 adds a bounded, read-only 32-byte dump for executable vtable targets 
 The previously uploaded `analyzer(5).log` is timestamped 2026-12-29 01:46 and contains allocation metadata but **does not contain** the new `private-code-bytes=` records. It therefore predates the #171 diagnostic and cannot be used to disassemble the private targets. The next log must come from #171 or a later build. The only required records are the three lines for `VClient slot=36`, `VEngineClient slot=10`, and `VGUI_Panel slot=41`; no screenshots or further Ghidra export are needed.
 
 The purpose of the byte capture is to classify the private executable entries without invoking them. Even if they decode as simple jumps, their destination and ABI must be independently identified before considering any hook. The fail-closed guard remains enabled.
+
+
+## Build #171 runtime private executable target disassembly (2026-12-29)
+
+The runtime log `analyzer(6).log` from 01:58:20 contains all three requested byte captures. The targets are in one `MEM_PRIVATE` executable allocation (allocation base `0x00000146FB660000`, protection `0x40`), but their entry bytes are **not** simple absolute/relative jump stubs:
+
+| Interface / slot | First bytes | Initial interpretation |
+|---|---|---|
+| `VClient[36]` | `4C 8B DC 53 55 57 41 54 41 55 41 57 48 81 EC 68 01 00 00...` | Full MSVC x64-style function prologue: saves nonvolatile registers and reserves 0x168 bytes of stack. |
+| `VEngineClient[10]` | `48 89 5C 24 08 57 48 83 EC 20 83 3D 43 39 04 00 00...` | Full function prologue with stack setup, then RIP-relative state read and conditional logic. |
+| `VGUI_Panel[41]` | `40 53 48 83 EC 20 48 8B DA FF 15 21 8C 13 00 48 8B 05 6A 8C 13 00...` | Full function prologue; calls through an RIP-relative indirect pointer, then reads another RIP-relative global. |
+
+These observations make the targets look like executable function bodies or instrumented wrappers rather than tiny jump-only thunks. However, the log contains only 32 bytes per entry, not enough to recover complete control flow, call targets, argument use, or method semantics. The common allocation base suggests a shared runtime code allocation, but does not identify which component created it or whether the functions are stable across launches.
+
+**No hook index or callback signature is validated by these bytes.** In particular, do not infer that `VClient[36]` is `GetAllClasses`, that `VEngineClient[10]` is a specific engine method, or that `VGUI_Panel[41]` is `PaintTraverse` merely from the legacy SDK order. The earlier conclusion that the VGUI slot 41 target was simply an unexplained thunk is refined: it begins with a normal function prologue and contains an indirect call, so full disassembly and dataflow are needed.
+
+The diagnostic has now answered the narrow question it was designed for. Further byte dumps from the user are not necessary. The next static pass can be done against the supplied local x64 PE files and these exact runtime bytes; until the full methods and their ABI are identified, the fail-closed early return remains correct. The runtime log confirms safe shutdown: no hooks installed and the analyzer DLL unloaded.
