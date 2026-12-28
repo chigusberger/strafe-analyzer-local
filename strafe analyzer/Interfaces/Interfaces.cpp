@@ -166,7 +166,7 @@ bool Interfaces::Initialize()
 
 		clientClass = clientClass->m_pNext;
 	}
-	if (!clientClass || classCount == 0 || classCount >= 1024)
+	if (clientClass || classCount == 0 || classCount >= 1024)
 		return false;
 #else
 	const auto client_vtable = *reinterpret_cast<uintptr_t**>(client);
