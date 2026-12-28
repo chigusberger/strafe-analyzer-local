@@ -1,0 +1,34 @@
+name: Build Analyzer (Win32)
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Locate MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build Release Win32
+        shell: pwsh
+        run: |
+          msbuild "strafe analyzer.sln" /m /p:Configuration=Release /p:Platform=Win32 /verbosity:minimal
+
+      - name: Upload analyzer DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: StrafeAnalyzer-Release-Win32
+          path: |
+            Release/strafe analyzer.dll
+            Release/strafe analyzer.pdb
+          if-no-files-found: error
+          retention-days: 14
