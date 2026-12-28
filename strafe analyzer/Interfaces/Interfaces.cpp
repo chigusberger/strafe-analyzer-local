@@ -113,14 +113,21 @@ namespace
 			const auto rva = owner
 				? reinterpret_cast<uintptr_t>(target) - reinterpret_cast<uintptr_t>(owner)
 				: 0;
-			const char* moduleName = owner ? (owner == GetModuleHandleA("vgui2.dll") ? "vgui2.dll" :
-				owner == GetModuleHandleA("vguimatsurface.dll") ? "vguimatsurface.dll" :
-				owner == GetModuleHandleA("client.dll") ? "client.dll" :
-				owner == GetModuleHandleA("engine.dll") ? "engine.dll" : "other") : "unknown";
+			char modulePath[MAX_PATH] = {};
+			if (owner)
+				GetModuleFileNameA(owner, modulePath, MAX_PATH);
+
+			MEMORY_BASIC_INFORMATION allocation = {};
+			VirtualQuery(target, &allocation, sizeof(allocation));
+			const char* allocationType = (allocation.Type & MEM_IMAGE) ? "IMAGE" :
+				(allocation.Type & MEM_MAPPED) ? "MAPPED" :
+				(allocation.Type & MEM_PRIVATE) ? "PRIVATE" : "UNKNOWN";
 
 			_snprintf_s(line, sizeof(line), _TRUNCATE,
-				"ABI probe %s slot=%zu target=%p module=%s rva=0x%llX",
-				name, slot, target, moduleName, static_cast<unsigned long long>(rva));
+				"ABI probe %s slot=%zu target=%p owner=%s rva=0x%llX allocBase=%p type=%s protect=0x%lX",
+				name, slot, target, owner ? modulePath : "none",
+				static_cast<unsigned long long>(rva), allocation.AllocationBase,
+				allocationType, static_cast<unsigned long>(allocation.Protect));
 			LogMessage(line);
 		}
 	}
