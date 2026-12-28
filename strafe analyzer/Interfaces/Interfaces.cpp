@@ -43,6 +43,88 @@ namespace
 			nt->OptionalHeader.SizeOfImage == kCssClientImageSize;
 	}
 
+	bool IsReadableRange(const void* address, size_t size)
+	{
+		if (!address || size == 0)
+			return false;
+
+		MEMORY_BASIC_INFORMATION info = {};
+		if (!VirtualQuery(address, &info, sizeof(info)) || info.State != MEM_COMMIT)
+			return false;
+
+		if ((info.Protect & (PAGE_GUARD | PAGE_NOACCESS)) != 0)
+			return false;
+
+		const auto begin = reinterpret_cast<uintptr_t>(address);
+		const auto regionEnd = reinterpret_cast<uintptr_t>(info.BaseAddress) + info.RegionSize;
+		return begin <= regionEnd && size <= regionEnd - begin;
+	}
+
+	bool IsExecutableAddress(const void* address)
+	{
+		if (!IsReadableRange(address, 1))
+			return false;
+
+		MEMORY_BASIC_INFORMATION info = {};
+		if (!VirtualQuery(address, &info, sizeof(info)))
+			return false;
+
+		const DWORD protection = info.Protect & 0xFF;
+		return protection == PAGE_EXECUTE || protection == PAGE_EXECUTE_READ ||
+			protection == PAGE_EXECUTE_READWRITE || protection == PAGE_EXECUTE_WRITECOPY;
+	}
+
+	void LogInterfaceVtable(const char* name, void* object, size_t slotCount)
+	{
+		char line[256] = {};
+		_snprintf_s(line, sizeof(line), _TRUNCATE, "ABI probe %s object=%p", name, object);
+		LogMessage(line);
+
+		if (!IsReadableRange(object, sizeof(uintptr_t)))
+		{
+			_snprintf_s(line, sizeof(line), _TRUNCATE, "ABI probe %s object pointer is not readable", name);
+			LogMessage(line);
+			return;
+		}
+
+		const auto vtable = *reinterpret_cast<uintptr_t**>(object);
+		if (!IsReadableRange(vtable, slotCount * sizeof(uintptr_t)))
+		{
+			_snprintf_s(line, sizeof(line), _TRUNCATE, "ABI probe %s vtable range is not readable", name);
+			LogMessage(line);
+			return;
+		}
+
+		_snprintf_s(line, sizeof(line), _TRUNCATE, "ABI probe %s vtable=%p slots=%zu", name, vtable, slotCount);
+		LogMessage(line);
+
+		for (size_t slot = 0; slot < slotCount; ++slot)
+		{
+			const auto target = reinterpret_cast<void*>(vtable[slot]);
+			if (!IsExecutableAddress(target))
+				continue;
+
+			HMODULE owner = nullptr;
+			if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+				GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+				reinterpret_cast<LPCSTR>(target), &owner))
+				owner = nullptr;
+
+			const auto rva = owner
+				? reinterpret_cast<uintptr_t>(target) - reinterpret_cast<uintptr_t>(owner)
+				: 0;
+			const char* moduleName = owner ? (owner == GetModuleHandleA("vgui2.dll") ? "vgui2.dll" :
+				owner == GetModuleHandleA("vguimatsurface.dll") ? "vguimatsurface.dll" :
+				owner == GetModuleHandleA("client.dll") ? "client.dll" :
+				owner == GetModuleHandleA("engine.dll") ? "engine.dll" : "other") : "unknown";
+
+			_snprintf_s(line, sizeof(line), _TRUNCATE,
+				"ABI probe %s slot=%zu target=%p module=%s rva=0x%llX",
+				name, slot, target, moduleName, static_cast<unsigned long long>(rva));
+			LogMessage(line);
+		}
+	}
+
 #endif
 }
 
@@ -74,6 +156,13 @@ bool Interfaces::Initialize()
 
 	LogMessage("CS:S x64 client.dll fingerprint validated.");
 	LogMessage("Required public interfaces were found.");
+	LogInterfaceVtable("VClient", client, 64);
+	LogInterfaceVtable("VClientEntityList", ent_list, 32);
+	LogInterfaceVtable("VEngineClient", engine, 64);
+	LogInterfaceVtable("VGUI_Panel", panel, 64);
+	LogInterfaceVtable("VGUI_Surface", surface, 96);
+	LogInterfaceVtable("InputSystem", input, 32);
+
 	LogMessage("x64 hooks remain disabled: ClientMode, CUserCmd, RecvProp, entity and VGUI ABI validation is incomplete.");
 	LogMessage("Safe mode: no hooks installed; unloading analyzer DLL.");
 	return false;
