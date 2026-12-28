@@ -32,9 +32,13 @@ jobs:
         shell: pwsh
         run: |
           dotnet publish "Launcher/StrafeAnalyzer.Launcher.csproj" --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -o "publish/StrafeAnalyzerLocal"
-          Copy-Item "Release/strafe analyzer.dll" "publish/StrafeAnalyzerLocal/strafe analyzer.dll"
-          if (Test-Path "Release/strafe analyzer.pdb") {
-            Copy-Item "Release/strafe analyzer.pdb" "publish/StrafeAnalyzerLocal/strafe analyzer.pdb"
+          $dllCandidates = @("x64/Release/strafe analyzer.dll", "Release/strafe analyzer.dll")
+          $dll = $dllCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $dll) { throw "x64 Analyzer DLL was not found after MSBuild." }
+          Copy-Item $dll "publish/StrafeAnalyzerLocal/strafe analyzer.dll"
+          $pdb = [System.IO.Path]::ChangeExtension($dll, ".pdb")
+          if (Test-Path $pdb) {
+            Copy-Item $pdb "publish/StrafeAnalyzerLocal/strafe analyzer.pdb"
           }
 
       - name: Upload local package
