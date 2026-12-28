@@ -85,7 +85,6 @@ void Indices::Initialize()
 		get_view_angles = 19;
 		set_view_angles = 20;
 
-		//onconnect
 
 		// surface
 		set_drawing_color = 11;
