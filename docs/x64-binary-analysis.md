@@ -238,3 +238,34 @@ The raw binaries confirm the interface registration strings:
 The RTTI strings also confirm the relevant implementation classes exist: `VPanel`, `VPanelWrapper`, `CWin32Surface` in `vgui2.dll`, and `CMatSystemSurface`, `CMatEmbeddedPanel`, `IClientPanel` in `vguimatsurface.dll`. This identifies the likely implementation families but does not, by itself, establish the exact live interface object, vtable address, slot number, or hook prototype.
 
 The XML export contains mostly auto-generated `FUN_...` function labels and does not preserve interface method names. The next static pass therefore needs to correlate RTTI Complete Object Locators and vftables with the factory registration objects, then trace calls through the concrete implementations. Until those correlations are complete, the legacy indices `IPanel::PaintTraverse = 41` and `ISurface::LockCursor = 61` remain unverified and must stay disabled. No additional user-provided module export is required at this stage.
+
+
+## Runtime VGUI vtable capture from build #166 (2026-12-29)
+
+A user-provided runtime log from build #166 records the actual factory-returned interface objects and their vtables in the running CS:S x64 process. All listed object and vtable addresses were readable, and the expected method entries were executable at the time of capture.
+
+| Interface | Runtime vtable | Observed slot range | Relevant observation |
+|---|---:|---:|---|
+| `VClient` | `0x00007FFDE912F260` | 0–63 | Entries predominantly resolve into `client.dll`; slot 21 is RVA `0xD6E50` in this runtime table. |
+| `VClientEntityList` | `0x00007FFDE9130728` | 0–8 | Entries resolve into `client.dll`. |
+| `VEngineClient` | `0x00007FFDE9FB81A0` | 0–63 | Entries predominantly resolve into `engine.dll`. |
+| `VGUI_Panel` | `0x00007FFE3F2DDDA8` | 0–62 | Most entries resolve into `vgui2.dll`; slot 41 is an executable address in a private/unknown region, not identified as a vgui2.dll image function by the current logger. |
+| `VGUI_Surface` | `0x00007FFE34B163B8` | 0–95 | Entries resolve into `vguimatsurface.dll`; slot 61 resolves to module RVA `0x139A0`. |
+| `InputSystem` | `0x00007FFE69EE38D8` | 0–31 | Entries resolve into an executable module currently labelled `other`; module identity was not included in the log. |
+
+The capture establishes that the factory-returned interfaces have live, readable vtables and that the VGUI surface slot 61 points into the expected `vguimatsurface.dll` image. It does **not** establish that slot 61 is semantically `LockCursor`; that requires matching the target RVA `0x139A0` to the implementation by disassembly or cross-references. Likewise, the `VGUI_Panel` slot 41 target is not a normal `vgui2.dll` image address in this capture, so the legacy `PaintTraverse = 41` assumption is specifically suspect and must not be hooked. It may be a dynamically generated thunk or another executable mapping; the present logger does not record its allocation type or owning allocation base.
+
+The `VClient` table observed at runtime is not the statically identified candidate vftable at image RVA `0x479EE8`; the log's slot 21 points to client RVA `0xD6E50`, while the static candidate table's slot 21 points to the wrapper at RVA `0x0E6C80`. This discrepancy is further evidence that the earlier static candidate object is not the live public `VClient` object and must not be conflated with `IClientMode`.
+
+### Runtime capture conclusion
+
+- Public factory resolution is confirmed for the six logged interfaces.
+- VGUI interface objects and vtables are readable in the live process.
+- `ISurface` slot 61 is a valid executable target in `vguimatsurface.dll`, but method identity and callback prototype remain unproven.
+- `IPanel` slot 41 is an executable target outside the identified `vgui2.dll` image; it is not safe to hook based on the old index.
+- No evidence in this capture validates `ClientMode`, `CUserCmd`, `RecvProp`, entity subobject layouts, or CreateMove callback semantics.
+- The fail-closed guard therefore remains required; no hook has been activated.
+
+### Next static investigation
+
+Resolve the owner/allocation metadata and disassemble the private executable target at the runtime `VGUI_Panel` slot 41, then trace calls to the `vgui2.dll` implementations. Separately disassemble `vguimatsurface.dll + 0x139A0` and compare it with known `ISurface::LockCursor` call paths. Extend the diagnostic output to include `VirtualQuery` allocation base/type/protection and full owner-module path so that any non-image executable target can be classified without guessing.
