@@ -144,19 +144,19 @@ internal sealed class MainForm : Form
         {
             foreach (var process in Process.GetProcessesByName("hl2"))
             {
-                try
+                using (process)
                 {
-                    var path = process.MainModule?.FileName;
-                    if (!string.IsNullOrWhiteSpace(path) &&
-                        Path.GetFullPath(path).Equals(Path.GetFullPath(gamePath.Text), StringComparison.OrdinalIgnoreCase))
-                        matches.Add(new GameProcess(process.Id, path));
-                    else
-                        process.Dispose();
-                }
-                catch (Exception ex)
-                {
-                    Log($"Не удалось проверить процесс {process.Id}: {ex.Message}");
-                    process.Dispose();
+                    try
+                    {
+                        var path = process.MainModule?.FileName;
+                        if (!string.IsNullOrWhiteSpace(path) &&
+                            Path.GetFullPath(path).Equals(Path.GetFullPath(gamePath.Text), StringComparison.OrdinalIgnoreCase))
+                            matches.Add(new GameProcess(process.Id, path));
+                    }
+                    catch (Exception ex)
+                    {
+                        Log($"Не удалось проверить процесс {process.Id}: {ex.Message}");
+                    }
                 }
             }
         }
@@ -198,10 +198,17 @@ internal sealed class MainForm : Form
             if (!actualExe.Equals(Path.GetFullPath(gamePath.Text), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Выбранный процесс больше не соответствует указанной установке CS:S. Обновите список.");
 
-            var digest = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(dllPath.Text))).ToLowerInvariant();
+            var fullDllPath = Path.GetFullPath(dllPath.Text);
+            foreach (ProcessModule module in target.Modules)
+            {
+                if (Path.GetFullPath(module.FileName).Equals(fullDllPath, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Эта DLL уже загружена в выбранный процесс. Повторная загрузка может установить хуки повторно.");
+            }
+
+            var digest = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(fullDllPath))).ToLowerInvariant();
             Log($"Целевой процесс: hl2.exe, PID {selected.Id}");
             Log("SHA-256 DLL: " + digest);
-            if (!NativeLoader.LoadLibraryInProcess(selected.Id, Path.GetFullPath(dllPath.Text)))
+            if (!NativeLoader.LoadLibraryInProcess(selected.Id, fullDllPath))
                 throw new InvalidOperationException("Windows не подтвердила успешную загрузку DLL.");
 
             Log("LoadLibraryW завершилась успешно. Это подтверждает загрузку модуля, но не проверяет работу функций анализатора.");
