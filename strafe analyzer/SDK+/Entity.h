@@ -191,13 +191,21 @@ enum item_definition_indexes
 class entity_t 
 {
 public:
-	void* animating() 
+	void* animating()
 	{
-		return reinterpret_cast<void*>(uintptr_t(this) + 0x4);
-	}
-	void* networkable() 
-	{
+#ifdef _WIN64
 		return reinterpret_cast<void*>(uintptr_t(this) + 0x8);
+#else
+		return reinterpret_cast<void*>(uintptr_t(this) + 0x4);
+#endif
+	}
+	void* networkable()
+	{
+#ifdef _WIN64
+		return reinterpret_cast<void*>(uintptr_t(this) + 0x10);
+#else
+		return reinterpret_cast<void*>(uintptr_t(this) + 0x8);
+#endif
 	}
 	//ICollideable* collideable() {
 	//	using original_fn = ICollideable * (__thiscall*)(void*);
