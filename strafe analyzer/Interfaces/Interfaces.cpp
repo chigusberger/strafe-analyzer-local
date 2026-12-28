@@ -21,15 +21,8 @@ IVDebugOverlay* Interfaces::debugoverlay = nullptr;
 namespace
 {
 #ifdef _WIN64
-	// These RVAs were derived from the supplied CS:S x64 client.dll build.
-	// The PE fingerprint and live vtable checks below make this resolver
-	// fail closed when Steam updates the client binary.
 	constexpr DWORD kCssClientTimestamp = 0x6B219DAE;
 	constexpr DWORD kCssClientImageSize = 0x762000;
-	constexpr uintptr_t kClientModeObjectRva = 0x690020;
-	constexpr uintptr_t kClientModeVtableRva = 0x479EE8;
-	constexpr uintptr_t kCreateMoveRva = 0x0E6C80;
-	constexpr uintptr_t kGlobalVarsPointerRva = 0x5B1280;
 
 	bool IsExpectedCssClientBuild(HMODULE module)
 	{
@@ -50,23 +43,6 @@ namespace
 			nt->OptionalHeader.SizeOfImage == kCssClientImageSize;
 	}
 
-	bool IsReadableRange(const void* address, size_t size)
-	{
-		if (!address || size == 0)
-			return false;
-
-		MEMORY_BASIC_INFORMATION info = {};
-		if (!VirtualQuery(address, &info, sizeof(info)) || info.State != MEM_COMMIT)
-			return false;
-
-		if ((info.Protect & (PAGE_GUARD | PAGE_NOACCESS)) != 0)
-			return false;
-
-		const auto begin = reinterpret_cast<uintptr_t>(address);
-		const auto regionBegin = reinterpret_cast<uintptr_t>(info.BaseAddress);
-		const auto regionEnd = regionBegin + info.RegionSize;
-		return begin >= regionBegin && begin <= regionEnd && size <= regionEnd - begin;
-	}
 #endif
 }
 
@@ -95,70 +71,11 @@ bool Interfaces::Initialize()
 		LogMessage("Unsupported client.dll PE fingerprint; x64 resolver refused to continue.");
 		return false;
 	}
+
 	LogMessage("CS:S x64 client.dll fingerprint validated.");
-
-	const auto clientBase = reinterpret_cast<uintptr_t>(clientModule);
-	const auto expectedVtable = clientBase + kClientModeVtableRva;
-	const auto expectedCreateMove = clientBase + kCreateMoveRva;
-
-	// Candidate object/vftable addresses are retained for diagnostics only.
-	// Static review later found the adjacent RTTI name CounterStrikeViewport,
-	// and the slot-21 target is a forwarding wrapper. Do not treat this as a
-	// proven ClientModeCSNormal instance or allow hooks based on this check.
-	clientmode = reinterpret_cast<IClientMode*>(clientBase + kClientModeObjectRva);
-	if (!IsReadableRange(clientmode, sizeof(uintptr_t)))
-		return false;
-
-	const auto clientModeVtable = *reinterpret_cast<uintptr_t**>(clientmode);
-	if (!IsReadableRange(clientModeVtable, sizeof(uintptr_t) * (Indices::create_move_idx + 1)) ||
-		reinterpret_cast<uintptr_t>(clientModeVtable) != expectedVtable ||
-		clientModeVtable[0] != clientBase + 0x1F3DE0 ||
-		clientModeVtable[Indices::create_move_idx] != expectedCreateMove)
-	{
-		clientmode = nullptr;
-		LogMessage("ClientModeCSNormal object/vtable validation failed.");
-		return false;
-	}
-	LogMessage("ClientModeCSNormal object and CreateMove slot validated.");
-
-	// CHLClient stores the CGlobalVarsBase pointer supplied during client
-	// connection at this RIP-relative global. Its use sites read curtime at
-	// +0x0C; the Source layout then places frametime at +0x10 and
-	// interval_per_tick at +0x1C.
-	const auto globalsSlot = reinterpret_cast<CGlobalVars**>(
-		clientBase + kGlobalVarsPointerRva);
-	if (!IsReadableRange(globalsSlot, sizeof(*globalsSlot)))
-	{
-		LogMessage("CGlobalVars pointer slot is not readable.");
-		return false;
-	}
-
-	globals = *globalsSlot;
-	if (!IsReadableRange(globals, 0x20))
-	{
-		globals = nullptr;
-		LogMessage("CGlobalVars pointer is null or unreadable.");
-		return false;
-	}
-
-	Indices::frame_time = 0x10;
-	Indices::interval_per_tick = 0x1C;
-	const auto frameTime = globals->frame_time();
-	const auto intervalPerTick = globals->interval_per_tick();
-	if (!std::isfinite(frameTime) || !std::isfinite(intervalPerTick) ||
-		std::fabs(frameTime) > 1.0f ||
-		intervalPerTick < 0.001f || intervalPerTick > 0.1f)
-	{
-		globals = nullptr;
-		LogMessage("CGlobalVars timing fields failed sanity checks.");
-		return false;
-	}
-	LogMessage("CGlobalVars pointer and timing fields validated.");
-
-	// The native x64 ClientClass/RecvProp ABI is not fully proven yet.
-	// Do not walk legacy netvar structures or install hooks until their
-	// field offsets and callback consumers have been validated independently.
-	LogMessage("x64 runtime hooks are disabled pending full ClientClass/RecvProp ABI validation.");
+	LogMessage("Required public interfaces were found.");
+	LogMessage("x64 hooks remain disabled: ClientMode, CUserCmd, RecvProp, entity and VGUI ABI validation is incomplete.");
+	LogMessage("Safe mode: no hooks installed; unloading analyzer DLL.");
 	return false;
 
 #else
