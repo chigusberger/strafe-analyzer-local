@@ -86,7 +86,7 @@ The CreateMove hook now preserves the original method's boolean return value and
 
 ## Build status
 
-GitHub Actions run [#109](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52345150168) completed successfully for branch `develop` at commit `41d0216a7b7074b49aa23d800aa8c4553162ceb5`. NuGet restore, Analyzer DLL Release x64 build, self-contained x64 Injector publish, and artifact upload all succeeded. Artifact: `StrafeAnalyzerLocal-Windows-x64`. The run verifies compilation and packaging, not runtime compatibility.
+GitHub Actions run [#111](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52347118590) completed successfully for branch `develop` at commit `05203f097b537cfbc35137a1075cdda8d77bf7df`. NuGet restore, Analyzer DLL Release x64 build, self-contained x64 Injector publish, and artifact upload all succeeded. The follow-up documentation-only workflow run #110 also succeeded. Artifact: `StrafeAnalyzerLocal-Windows-x64`. The run verifies compilation and packaging, not runtime compatibility.
 
 A successful compile and PE-header check establish architecture/build packaging only. They do not establish successful injection, hook compatibility, or correct analyzer behavior in the live game.
 
