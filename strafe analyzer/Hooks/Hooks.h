@@ -4,36 +4,56 @@
 #include "../sdk+/Entity.h"
 #include "../sdk+/sdk.h"
 
-namespace Hooks 
+namespace Hooks
 {
 	bool Initialize();
 	void Release();
 
-	namespace CreateMove 
+	namespace CreateMove
 	{
-		typedef bool(__stdcall* CreateMove_fn) (float, CUserCmd*);
-		inline CreateMove_fn CreateMove_original;
+#ifdef _WIN64
+		// x64 Windows has one calling convention. The hooked member function's
+		// this pointer is an ordinary first argument (RCX).
+		using CreateMove_fn = bool(*)(void*, float, CUserCmd*);
+		inline CreateMove_fn CreateMove_original = nullptr;
+		bool Hook(void* self, float input_sample_frame_time, CUserCmd* cmd);
+#else
+		using CreateMove_fn = bool(__stdcall*)(float, CUserCmd*);
+		inline CreateMove_fn CreateMove_original = nullptr;
 		bool __fastcall Hook(void* ecx, void* edx, float input_sample_frame_time, CUserCmd* cmd);
+#endif
 	};
 
 	namespace PaintTraverse
 	{
-		typedef void(__thiscall* PaintTraverse_fn)(IPanel*, unsigned int vguiPanel, bool forceRepaint, bool allowForce);
-		inline PaintTraverse_fn PaintTraverse_original;
+		using PaintTraverse_fn = void(__thiscall*)(IPanel*, unsigned int, bool, bool);
+		inline PaintTraverse_fn PaintTraverse_original = nullptr;
+#ifdef _WIN64
+		void Hook(IPanel* self, unsigned int panel, bool force_repaint, bool allow_force);
+#else
 		void __stdcall Hook(unsigned int panel, bool force_repaint, bool allow_force);
+#endif
 	};
 
-	namespace LockCursor 
+	namespace LockCursor
 	{
-		typedef void(__thiscall* LockCursor_fn)(ISurface*);
-		inline LockCursor_fn LockCursor_original;
+		using LockCursor_fn = void(__thiscall*)(ISurface*);
+		inline LockCursor_fn LockCursor_original = nullptr;
+#ifdef _WIN64
+		void Hook(ISurface* self);
+#else
 		void __stdcall Hook();
+#endif
 	}
 
 	namespace GameUI
 	{
-		typedef void(__thiscall* GameUI_fn)(IGameUI*, const char*, int, int, int); //const char*, int, int, int
-		inline GameUI_fn GameUI_original;
+		using GameUI_fn = void(__thiscall*)(IGameUI*, const char*, int, int, int);
+		inline GameUI_fn GameUI_original = nullptr;
+#ifdef _WIN64
+		void Hook(IGameUI* self, const char* game, int IP, int connectionPort, int queryPort);
+#else
 		void __stdcall Hook(const char* game, int IP, int connectionPort, int queryPort);
+#endif
 	};
 }
