@@ -101,9 +101,10 @@ bool Interfaces::Initialize()
 	const auto expectedVtable = clientBase + kClientModeVtableRva;
 	const auto expectedCreateMove = clientBase + kCreateMoveRva;
 
-	// RTTI and the static initializer identify this ClientModeCSNormal object
-	// in this exact client build. Validate both the primary vftable and the
-	// CreateMove entry before allowing MinHook to touch the target.
+	// Candidate object/vftable addresses are retained for diagnostics only.
+	// Static review later found the adjacent RTTI name CounterStrikeViewport,
+	// and the slot-21 target is a forwarding wrapper. Do not treat this as a
+	// proven ClientModeCSNormal instance or allow hooks based on this check.
 	clientmode = reinterpret_cast<IClientMode*>(clientBase + kClientModeObjectRva);
 	if (!IsReadableRange(clientmode, sizeof(uintptr_t)))
 		return false;
