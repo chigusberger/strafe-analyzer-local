@@ -30,27 +30,32 @@ void UpdateMenuColorsConverted()
 	g_menu.colors.pathOnCrouch = zColorToColor(g_menu.routetool.colors.pathOnCrouch);
 }
 
-bool __fastcall Hooks::CreateMove::Hook(void* ecx, void* edx, float input_sample_frame_time, CUserCmd* cmd) 
+#ifdef _WIN64
+bool Hooks::CreateMove::Hook(void* self, float input_sample_frame_time, CUserCmd* cmd)
 {
-	CreateMove_original(input_sample_frame_time, cmd);
+	const bool original_result = CreateMove_original(self, input_sample_frame_time, cmd);
+#else
+bool __fastcall Hooks::CreateMove::Hook(void* ecx, void* edx, float input_sample_frame_time, CUserCmd* cmd)
+{
+	const bool original_result = CreateMove_original(input_sample_frame_time, cmd);
+#endif
 
 	if (!cmd || !cmd->command_number())
-	{
-		return CreateMove_original(input_sample_frame_time, cmd);
-	}
+		return original_result;
 
-	player = reinterpret_cast<player_t*>(Interfaces::ent_list->get_client_entity(Interfaces::engine->get_local_player()));
+	player = reinterpret_cast<player_t*>(
+		Interfaces::ent_list->get_client_entity(Interfaces::engine->get_local_player()));
 
-	// Update colors
 	UpdateMenuColorsConverted();
 
 	if (!g_menu.strafetrainer.paused)
 	{
-		// Update tick history
 		TickHistory::Update(cmd);
 		SyncTrainer::Update();
 		RouteTool::Update();
 	}
 
-	return false;
+	// Preserve the game's original CreateMove result; the analyzer observes
+	// commands but must not suppress the engine's movement processing.
+	return original_result;
 }
