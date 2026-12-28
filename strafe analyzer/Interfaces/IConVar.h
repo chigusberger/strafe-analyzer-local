@@ -12,7 +12,12 @@ public:
         }
         if (game_engine == 2)
         {
+#ifdef _WIN64
+            // The x64 ConVar constructor/setter accesses m_fValue at +0x54.
+            return *reinterpret_cast<float*>(uintptr_t(this) + 0x54);
+#else
             return *reinterpret_cast<float*>(uintptr_t(this) + 0x2C);
+#endif
         }
         return 0;
     }
