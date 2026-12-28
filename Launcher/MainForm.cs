@@ -300,9 +300,9 @@ internal sealed class MainForm : Form
                 throw new InvalidOperationException("Windows не подтвердила успешную загрузку DLL.");
 
             loadedPids.Add(selected.Id);
-            Log("LoadLibraryW завершилась успешно. Это подтверждает загрузку модуля, но не проверяет работу функций анализатора.");
-            status.Text = "DLL загружена; проверьте меню в игре.";
-            MessageBox.Show(this, "Analyzer DLL загружена в выбранный процесс CS:S. Проверьте появление меню и работу функций в локальной игре.", "Загрузка завершена", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Log("LoadLibraryW завершилась успешно. DLL выполняет x64 ABI-диагностику, не устанавливает хуки и выгружается после проверки.");
+            status.Text = "Диагностика завершена; функции x64 пока отключены.";
+            MessageBox.Show(this, "DLL успешно запущена. Текущая x64-сборка проверяет интерфейсы в безопасном режиме, не устанавливает игровые хуки и выгружается. Меню и функции анализатора пока недоступны.", "Диагностика завершена", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
