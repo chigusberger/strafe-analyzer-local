@@ -1,6 +1,6 @@
 #include "hooks.h"
 
-#ifdef _WIN64
+#if defined(_M_X64)
 void Hooks::LockCursor::Hook(ISurface* self)
 {
 	if (game_engine == ENGINE_CSGO && menu_open)
