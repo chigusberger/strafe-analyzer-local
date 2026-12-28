@@ -34,7 +34,7 @@
 
 Скрипт восстанавливает NuGet-зависимости, затем собирает решение через MSBuild.
 
-GitHub Actions собирает Analyzer DLL (Release x64), публикует self-contained Injector (Windows x64) и объединяет их в artifact `StrafeAnalyzerLocal-Windows-x64`. Последняя проверенная сборка: workflow run [#86](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52342420635), успешно завершены MSBuild x64, публикация Injector, PE-проверка обоих бинарников и загрузка artifact. Успешная компиляция не означает, что загрузка DLL и функции анализатора проверены в самой игре.
+GitHub Actions собирает Analyzer DLL (Release x64), публикует self-contained Injector (Windows x64) и объединяет их в artifact `StrafeAnalyzerLocal-Windows-x64`. Последняя проверенная сборка до удаления серверного списка: workflow run [#86](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52342420635), успешно завершены MSBuild x64, публикация Injector, PE-проверка обоих бинарников и загрузка artifact. Успешная компиляция не означает, что загрузка DLL и функции анализатора проверены в самой игре.
 
 ## Текущее состояние
 
@@ -47,7 +47,7 @@ GitHub Actions собирает Analyzer DLL (Release x64), публикует s
 - [x] Собрать Analyzer DLL для x64 и опубликовать x64 artifact (workflow #59; PE x64 проверен для EXE и DLL).
 - [x] Получить x64-бинарники CS:S и выполнить первичную PE/export/string/RTTI-инвентаризацию (см. [отчёт](docs/x64-binary-analysis.md)).
 - [ ] Реализовать и проверить x64-специфичное обнаружение ClientMode и CGlobalVars, vtable slots и layout CUserCmd.
-- [ ] Завершить аудит сетевых и серверных зависимостей (проверка продолжается; в проверенных группах исходников сетевые API и старый адрес сервера не обнаружены).
+- [x] Удалён жёстко заданный список разрешённых удалённых серверов; Analyzer больше не зависит от `Servers.h` и `serverbrowser.dll` для запуска.
 - [x] Реализовать локальные JSON-конфигурации в `%LOCALAPPDATA%\\StrafeAnalyzerLocal\\Config` и добавить кнопки сохранения/загрузки.
 - [x] Добавлен первый вариант x64 Injector: обнаружение уже запущенного `cstrike_win64.exe`, выбор процесса CS:S и явная загрузка x64 DLL.
 - [ ] Проверить Injector и загрузку DLL на реальной установке CS:S x64.
