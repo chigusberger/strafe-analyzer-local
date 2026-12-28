@@ -110,15 +110,22 @@ internal sealed class MainForm : Form
     {
         using var dialog = new OpenFileDialog { Title = "Выберите cstrike_win64.exe из папки Counter-Strike Source", Filter = "cstrike_win64.exe|cstrike_win64.exe|Executable files|*.exe" };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
-        ValidateX64Pe(dialog.FileName, 0x8664, "Counter-Strike: Source x64 executable");
-        if (!IsValidCssFolder(dialog.FileName))
+        try
         {
-            MessageBox.Show(this, "В выбранной папке не найдена подпапка cstrike. Выберите cstrike_win64.exe из актуальной установки Counter-Strike: Source.", "Неверная папка игры", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            ValidateX64Pe(dialog.FileName, 0x8664, "Counter-Strike: Source x64 executable");
+            if (!IsValidCssFolder(dialog.FileName))
+            {
+                MessageBox.Show(this, "В выбранной папке не найдена подпапка cstrike. Выберите cstrike_win64.exe из актуальной установки Counter-Strike: Source.", "Неверная папка игры", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            gamePath.Text = dialog.FileName;
+            SavePaths();
+            RefreshProcesses();
         }
-        gamePath.Text = dialog.FileName;
-        SavePaths();
-        RefreshProcesses();
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Неверный исполняемый файл CS:S", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     private void BrowseDll()
