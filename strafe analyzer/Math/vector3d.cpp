@@ -1,6 +1,7 @@
 #include "vector3d.h"
 #include <cstdint>
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <iomanip>
 #include <random>
@@ -93,12 +94,7 @@ vec3_t vec3_t::normalized(void) {
 }
 
 float vec3_t::length(void) {
-	float root = 0.0f, sqsr = this->length_sqr();
-
-	__asm        sqrtss xmm0, sqsr
-	__asm        movss root, xmm0
-
-	return root;
+	return std::sqrt(this->length_sqr());
 }
 
 float vec3_t::length_sqr(void) {
