@@ -14,7 +14,6 @@
 #include "IVDebugOverlay.h"
 #include "CUserCmd.h"
 #include "CGlobalVars.h"
-#include "IGameUI.h"
 
 namespace Interfaces
 {
@@ -72,7 +71,6 @@ namespace Interfaces
 	extern IConVar* convar;
 	extern IInputSystem* input;
 	extern IVDebugOverlay* debugoverlay;
-	extern IGameUI* gameui;
 
 	bool Initialize();
 }
