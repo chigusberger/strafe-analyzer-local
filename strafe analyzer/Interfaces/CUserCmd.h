@@ -44,14 +44,14 @@ public:
 		return *reinterpret_cast<int*>(uintptr_t(this) + Indices::buttons);
 	}
 
-	int mousedx()
+	short mousedx()
 	{
-		return *reinterpret_cast<int*>(uintptr_t(this) + Indices::mousedx);
+		return *reinterpret_cast<short*>(uintptr_t(this) + Indices::mousedx);
 	}
 
-	int mousedy()
+	short mousedy()
 	{
-		return *reinterpret_cast<int*>(uintptr_t(this) + Indices::mousedy);
+		return *reinterpret_cast<short*>(uintptr_t(this) + Indices::mousedy);
 	}
 
 	float sidemove()
