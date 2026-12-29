@@ -87,7 +87,6 @@ internal sealed class Dashboard : IDisposable {
         Label($"{last.Speed:0.0} u/s    Δ {last.Delta:+0.00;-0.00;0}°   ideal {last.Ideal:0.00}°",x,y,Text,true);
         y+=25;
         if(cfg.StrafeTrainer) {
-            int Y(double angle) => y+(int)(Min(20,angle)*h/20)*(cfg.Invert?1:-1)+(cfg.Invert?0:h);
             if(cfg.Style==GraphStyle.Horizontal || cfg.Style==GraphStyle.Vertical) {
                 bool horiz=cfg.Style==GraphStyle.Horizontal;
                 double ratio=last.Ideal>0 ? Min(2,last.DisplayYaw/last.Ideal) : 0;
@@ -103,6 +102,15 @@ internal sealed class Dashboard : IDisposable {
                     Line(cfg.Ideal,x+w/2-30,y+h/2,x+w/2+30,y+h/2,2);
                 }
             } else {
+                // Use discrete limits so small changes don't resize the trace on every frame.
+                double limit=20;
+                if(cfg.AutoScale) {
+                    double peak=ticks.Max(s=>Max(s.DisplayYaw,s.Ideal));
+                    limit=peak<=2 ? 2 : peak<=4 ? 4 : peak<=8 ? 8 : peak<=12 ? 12 : 20;
+                    if(w>=360) Label($"0–{limit}°",x+w-52,y-24,Dim);
+                }
+                int Y(double angle) => y+(int)Round(Min(limit,angle)*h/limit)*(cfg.Invert?1:-1)+(cfg.Invert?0:h);
+                Line(Grid,x,y+h/2,x+w,y+h/2);
                 for(int i=0;i<ticks.Length;i++) {
                     int u=x+i*step;
                     var s=ticks[i];
@@ -121,12 +129,22 @@ internal sealed class Dashboard : IDisposable {
             var takeoff=compare ? Engine.History.Last(2048).FirstOrDefault(s=>s.Takeoff && s.Jumps==1) : null;
             int Index(Sample s) => takeoff==null || first<0 ? -1 :
                 first+(int)Round((s.Tick.Command-takeoff.Tick.Command)*s.Tick.Interval/Reference[first].Tick.Interval);
-            double peak=Max(350,ticks.Max(s=>s.Speed));
+            double low=ticks.Min(s=>s.Speed), peak=ticks.Max(s=>s.Speed);
             if(compare) foreach(var t in ticks) {
                 int j=Index(t);
-                if(j>=0 && j<Reference.Length) peak=Max(peak,Reference[j].Speed);
+                if(j>=0 && j<Reference.Length) {
+                    low=Min(low,Reference[j].Speed);
+                    peak=Max(peak,Reference[j].Speed);
+                }
             }
-            int Y(double speed)=>y+58-(int)(54*speed/peak);
+            if(cfg.AutoScale) {
+                low=Max(0,Floor((low-5)/50)*50);
+                peak=Max(low+100,Ceiling((peak+5)/50)*50);
+            } else {
+                low=0;
+                peak=Max(350,peak);
+            }
+            int Y(double speed)=>y+58-(int)Round(54*(speed-low)/(peak-low));
             for(int i=1;i<ticks.Length;i++) {
                 int u=x+i*step;
                 Line(ticks[i].Lost?cfg.Lost:cfg.Synced,u-step,Y(ticks[i-1].Speed),u,Y(ticks[i].Speed),cfg.LineSize);

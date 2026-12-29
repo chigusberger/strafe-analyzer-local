@@ -46,6 +46,8 @@ public sealed class Settings {
     [Category("2 · Trainer")] public Mode Mode {get;set;}
     [Category("2 · Trainer")] public GraphStyle Style {get;set;}
     [Category("2 · Trainer")] public bool Smooth {get;set;}=true;
+    [Category("2 · Trainer"), Description("Подбирать масштаб графиков угла и скорости по видимой истории.")]
+    public bool AutoScale {get;set;}=true;
     [Category("2 · Trainer")] public bool Invert {get;set;}
     [Category("2 · Trainer")] public int History {get;set;}=85;
     [Category("2 · Trainer")] public int SwitchHistory {get;set;}=8;

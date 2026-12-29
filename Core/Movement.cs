@@ -112,7 +112,9 @@ public sealed class Analyzer {
         if(t==null || !t.Valid) return null;
         var prev=Latest;
         if(prev!=null && t.Command<=prev.Tick.Command) return null;
-        if(prev!=null && (t.Command!=prev.Tick.Command+1 || t.Time<prev.Tick.Time || Abs(t.Interval-prev.Tick.Interval)>0.00001)) {
+        // SRCDS can process several user commands on one server tick. GetGameTime()
+        // can then go backwards even when every command arrived in order.
+        if(prev!=null && (t.Command!=prev.Tick.Command+1 || t.Number<prev.Tick.Number || Abs(t.Interval-prev.Tick.Interval)>0.00001)) {
             Reset(); prev=null;
         }
         var s=new Sample {Tick=t,Break=prev==null,Key=KeyDirection(t.Keys),

@@ -15,7 +15,7 @@ README означает, что инструмент описан в ориги�
 | Scroll Graph | F/ScrollGraph.cpp | IN_JUMP и FL_ONGROUND | порт, состояние команды прыжка, не сырые импульсы колеса | Visuals | — |
 | Record и маршрут | F/RouteTool.cpp, A/History.h | все снимки и карта, F1/F2/F3 | запись .sal на диск, просмотр, перемотка, имя карты | Persistence, Transport | — |
 | Route Tool | F/RouteTool.cpp, A/AnalyzerMath.h | XYZ, приседание, земля, потеря, дистанция | частично, XY сверху, точки и линии, без матрицы камеры | Visuals, проекция не проверяется | — |
-| История тиков | F/TickHistory.cpp, A/TickData.h | номер команды и время, флаги, поза | кольцо 2048, окно графика 4–500 | Movement, Transport | — |
+| История тиков | F/TickHistory.cpp, A/TickData.h | номер команды, тик сервера, флаги, поза | кольцо 2048, окно графика 4–500. Несколько команд за тик и откаты GetGameTime сохраняют историю | Movement, BatchedCommands, Transport | — |
 | История стрейфов | F/SyncTrainer.cpp, A/StrafeData.h | смена направления и номер прыжка | кольцо 32, показ 1–15 | Movement | — |
 | Потеря скорости, прыжки, стрейфы | A/AnalyzerInlines.h | предыдущий тик, Vz, порог | порт с исправлениями | Movement, Extra | — |
 | Sensitivity Recommendation | README | синхронные тики без потерь, идеальный и фактический угол | оценка отношения сумм, минимум 8 тиков, настройки игры не меняются | Visuals | — |

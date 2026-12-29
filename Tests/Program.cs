@@ -80,6 +80,29 @@ static class Program {
         Check(Coaching.FlightDistance(new Analyzer().Add(launch),0)>195,"flat flight");
         Console.WriteLine("PASS movement, synchronization, invalid and missing inputs, 66 / 66.67 / 100 Hz");
     }
+    static void BatchedCommands() {
+        var a=new Analyzer();
+        Tick Frame(int command,int serverTick,float time,float yaw,Buttons keys,bool ground=false) {
+            var t=T(command,yaw,keys,700,ground);
+            t.Number=serverTick; t.Time=time;
+            return t;
+        }
+        a.Add(Frame(1,100,1f,179,Left,true));
+        a.Add(Frame(2,100,1.08f,-179,Left|Jump,true));
+        var jump=Frame(3,101,1.01f,-177,Left|Jump);
+        jump.Vz=290;
+        var s=a.Add(jump);
+        Check(!s.Break && s.Takeoff && s.Jumps==1 && s.Delta==2,"takeoff during game time rollback");
+        a.Add(Frame(4,103,1.03f,-175,Left));
+        a.Add(Frame(5,103,1.11f,-176,Left));
+        s=a.Add(Frame(6,104,1.04f,-178,Right));
+        Check(a.History.Count==6 && a.Switches.Count==1 && s.Latency==1 && s.Jumps==1 && s.Strafes==1,
+            "batched commands preserve graph, sync and counters");
+        Check(a.Add(Frame(7,1,1.05f,0,Left)).Break && a.Switches.Count==0,"server tick rewind");
+        var changed=T(8,rate:66);
+        Check(a.Add(changed).Break,"tick interval change");
+        Console.WriteLine("PASS batched SRCDS commands and non-monotonic game time");
+    }
     static MemoryStream Packet(int last,int epoch=2,int lease=1) {
         var m=new MemoryStream();
         var w=new BinaryWriter(m,Encoding.UTF8,true);
@@ -159,9 +182,10 @@ static class Program {
         using(var f=File.OpenWrite(path)) f.SetLength(f.Length-1);
         try { Recording.Load(path,_=>{}).ToArray(); Check(false,"truncated"); } catch(InvalidDataException) { checks++; }
         string file=Path.Combine(tmp,"settings.xml");
-        var cfg=new Settings { Ideal=Color.Tomato,History=0,Auto=true,Mode=Mode.KZ,GraphY=60,PathStyle=PathStyle.Dots };
+        var cfg=new Settings { Ideal=Color.Tomato,History=0,Auto=true,AutoScale=false,Mode=Mode.KZ,GraphY=60,PathStyle=PathStyle.Dots };
         cfg.Save(file); cfg.SyncX=90; cfg.Save(file);
         var c=Settings.Load(file);
+        Check(!c.AutoScale,"manual graph scale saved");
         Check(c.Auto && c.History==4 && c.Ideal.ToArgb()==Color.Tomato.ToArgb() && c.SyncX==90 && c.Mode==Mode.KZ && c.GraphY==60 && c.PathStyle==PathStyle.Dots,"settings");
         Console.WriteLine("PASS binary recording and settings round trip");
     }
@@ -179,6 +203,12 @@ static class Program {
         var history=dash.Engine.History.Last(200);
         Check(Coaching.Range(history,6)>0 && Coaching.Sensitivity(history)>0,"recommendation");
         Check(Coaching.Tempo(dash.Engine.Switches.Last(8))>0,"tempo");
+        using(var zoom=new Dashboard(new Settings { VelocityGraph=false, DirectionGraph=false, ScrollGraph=false })) {
+            for(int i=1;i<=100;i++) zoom.Engine.Add(T(i,2*i,Left,830));
+            using var b=new Bitmap(1280,720);
+            using(var g=Graphics.FromImage(b)) zoom.Render(g,b.Size);
+            Check(b.GetPixel(640,570).ToArgb()==cfg.Synced.ToArgb(),"two-degree turns visible at high speed");
+        }
         foreach(GraphStyle style in Enum.GetValues(typeof(GraphStyle))) {
             cfg.Style=style;
             using var b=new Bitmap(1280,720);
@@ -229,7 +259,7 @@ static class Program {
     static int Main(string[] args) {
         try {
             var tmp=Directory.CreateDirectory(Path.Combine("artifacts","tests",Guid.NewGuid().ToString("N"))).FullName;
-            Local.Root=tmp; Movement(); Transport(tmp); Persistence(tmp); Visuals(Environment.GetEnvironmentVariable("SAL_PREVIEW"));
+            Local.Root=tmp; Movement(); BatchedCommands(); Transport(tmp); Persistence(tmp); Visuals(Environment.GetEnvironmentVariable("SAL_PREVIEW"));
             foreach(var path in args) Extra(path);
             Console.WriteLine("PASS "+checks+" checks"); return 0;
         } catch(Exception ex) { Console.Error.WriteLine(ex); return 1; }
