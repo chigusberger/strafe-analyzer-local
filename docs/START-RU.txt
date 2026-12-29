@@ -24,7 +24,7 @@ Launcher не запускает игру или сервер и не загру
 2. Запустите СЕРВЕР из его каталога, например в PowerShell
 
    Set-Location C:\CSS_BHOP
-   .\srcds.exe -console -game cstrike -insecure -ip 127.0.0.1 -nomaster -tickrate 100 -port 27015 -maxplayers 16 +sv_lan 1 +map bhop_bfur
+   .\srcds.exe -console -game cstrike -insecure -nomaster -tickrate 100 -port 27015 -maxplayers 16 +sv_lan 1 +map bhop_bfur
 
    Для сервера с плагинами shavit, рассчитанными на x86, используйте srcds.exe.
    Если карта bhop_bfur отсутствует, укажите de_dust2. Для полностью совместимого
@@ -33,8 +33,10 @@ Launcher не запускает игру или сервер и не загру
 
    Проверьте в серверной консоли «sv_lan» (1) и «sm plugins info strafe_local»
    (Version: 1.1, Status: running). При ошибке проверьте «meta list» и «sm exts list».
-   Здесь -ip ограничивает сервер этим ПК. Можно использовать другой локальный
-   IPv4 и порт. Анализатор берёт фактические hostip и hostport из SourceMod.
+   SRCDS сам выбирает адрес. Анализатор берёт hostip и hostport из SourceMod.
+   Сервер может слушать все интерфейсы, включая VPN. Для подключения с этого же
+   компьютера можно также ввести в консоли игры connect localhost:27015,
+   если фактический порт равен 27015. Это не меняет адрес привязки сервера.
 3. Откройте StrafeAnalyzerLocal.exe. Подождите появления адреса в строке
    «Локальный сервер». Нажмите «Копировать» для копирования команды connect.
    При нескольких серверах выберите корень нужного через «Папка…».
