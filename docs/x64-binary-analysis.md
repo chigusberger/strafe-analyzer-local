@@ -466,3 +466,44 @@ This is a simple global-pointer getter. It does not contain the large function b
 Accordingly, the wrapper at RVA `0x0E6C80` does the following: calls the getter at `0x09A420`, receives the pointer stored at global RVA `0x5F7C98`, checks it for null, reads its first pointer (vtable), restores its saved argument registers, and tail-jumps through byte offset `0x770` (vtable slot 238). This is a more precise description of the wrapper, but the dynamic type of the returned object and the semantic name/prototype of slot 238 remain unproven.
 
 The previous section's wording that the call target itself was a larger helper must be read as superseded by this correction. The actual getter is now established; the global's initialization/assignment cross-references and the target object's RTTI/vtable remain the next static targets. No CreateMove hook target is selected from this alone.
+
+
+## RTTI identification of the object behind global RVA 0x5F7C98 (2026-12-29)
+
+The object returned by the getter at `client.dll + 0x09A420` is now identified from the actual MSVC x64 RTTI metadata, not inferred from its call pattern.
+
+The getter reads global pointer RVA `0x5F7C98`. The constructor/destructor vftable group associated with the object's primary vftable at RVA `0x407728` has a Complete Object Locator at RVA `0x535600`. Its TypeDescriptor RVA is `0x5DDF90`, whose decorated name is:
+
+```
+.?AVC_BasePlayer@@
+```
+
+The associated ClassHierarchyDescriptor contains 16 base-class entries, including:
+- `C_BasePlayer`
+- `C_BaseCombatCharacter`
+- `C_BaseFlex`
+- `C_BaseAnimatingOverlay`
+- `C_BaseAnimating`
+- `C_BaseEntity`
+- `IClientEntity`
+- `IClientUnknown`
+- `IHandleEntity`
+- `IClientRenderable`
+- `IClientNetworkable`
+- `IClientThinkable`
+- `IModelLoadCallback`
+- `IHasLocalToGlobalFlexSettings`
+- `CGameEventListener`
+- `IGameEventListener2`
+
+The setter cross-reference at `client.dll + 0x09B93F` stores `RBX - 0x10` into the same global. Its paired cleanup path compares the same global against the object being destroyed and clears it. Together with the RTTI, this establishes that the global is a lifecycle-tracked **C_BasePlayer instance** (the `-0x10` adjustment is consistent with a secondary base-subobject pointer), not a `ClientModeCSNormal` object.
+
+### Definitive correction to the ClientMode investigation
+
+The wrapper at `client.dll + 0x0E6C80` reads the current `C_BasePlayer*` from global RVA `0x5F7C98` and tail-dispatches through that player's vtable at slot 238. It is therefore a player-object virtual call, **not a ClientMode/CreateMove entry**. The earlier hypothesis that this global getter might lead to ClientMode is rejected.
+
+This closes the investigation branch through `0x5F7C98`: it is useful evidence about local-player lifecycle and a C_BasePlayer virtual method, but it does not locate ClientMode. No hook target or CUserCmd signature is derived from it. The x64 hook guard remains mandatory.
+
+### Revised next target
+
+Search the actual ClientMode RTTI/vftable construction and factory/global registration independently, rather than following the local-player global. For `CUserCmd`, continue from known command-processing call sites and trace field accesses only after the argument is proven to be a CUserCmd pointer.
