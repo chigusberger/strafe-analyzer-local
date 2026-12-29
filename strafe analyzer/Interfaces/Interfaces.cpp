@@ -24,6 +24,8 @@ namespace
 	constexpr DWORD kCssClientTimestamp = 0x6B219DAE;
 	constexpr DWORD kCssClientImageSize = 0x762000;
 
+	bool IsReadableRange(const void* address, size_t size);
+
 	bool IsExpectedCssClientBuild(HMODULE module)
 	{
 		if (!module || !IsReadableRange(module, sizeof(IMAGE_DOS_HEADER)))
