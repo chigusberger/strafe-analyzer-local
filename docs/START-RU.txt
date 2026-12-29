@@ -3,7 +3,7 @@ STRAFE ANALYZER LOCAL   /   Windows x64   /   автоопределение с�
 
 Назначение
 Для CS:S на своём ПК. Нужен локальный выделенный сервер CS:S c Metamod:Source,
-SourceMod 1.12 x64 и SDK Tools, а также Windows с .NET Framework 4.7.2 или новее.
+SourceMod 1.12 и SDK Tools под разрядность сервера, Windows с .NET Framework 4.7.2 или новее.
 Поддержана проверенная сборка client.dll из ветки develop (см. features.md).
 Оба процесса должны работать с -insecure. Не используйте публичные серверы.
 Launcher не запускает игру или сервер и не загружает DLL в игру.
@@ -24,13 +24,17 @@ Launcher не запускает игру или сервер и не загру
 2. Запустите СЕРВЕР из его каталога, например в PowerShell
 
    Set-Location C:\CSS_BHOP
-   .\srcds_win64.exe -console -game cstrike -insecure -ip 127.0.0.1 -nomaster +sv_lan 1 +map de_dust2
+   .\srcds.exe -console -game cstrike -insecure -ip 127.0.0.1 -nomaster -tickrate 100 -port 27015 -maxplayers 16 +sv_lan 1 +map bhop_bfur
+
+   Для сервера с плагинами shavit, рассчитанными на x86, используйте srcds.exe.
+   Если карта bhop_bfur отсутствует, укажите de_dust2. Для полностью совместимого
+   комплекта плагинов x64 можно использовать srcds_win64.exe. Одновременно
+   запускайте только один сервер из одной папки. Игра и анализатор остаются x64.
 
    Проверьте в серверной консоли «sv_lan» (1) и «sm plugins info strafe_local»
    (Version: 1.1, Status: running). При ошибке проверьте «meta list» и «sm exts list».
    Здесь -ip ограничивает сервер этим ПК. Можно использовать другой локальный
    IPv4 и порт. Анализатор берёт фактические hostip и hostport из SourceMod.
-   Используйте именно srcds_win64.exe. Обычный start.bat может запускать x86.
 3. Откройте StrafeAnalyzerLocal.exe. Подождите появления адреса в строке
    «Локальный сервер». Нажмите «Копировать» для копирования команды connect.
    При нескольких серверах выберите корень нужного через «Папка…».

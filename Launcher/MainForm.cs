@@ -128,10 +128,11 @@ internal sealed class MainForm : Form {
         EndFeed(); game?.Dispose(); game=null; blocked=null;
     }
     void Scan() {
-        detected=LocalServer.Find(cfg.Server,out bool ambiguous);
+        detected=LocalServer.Find(cfg.Server,out bool ambiguous,out bool running);
         if(session!=null && !session.Server.SameAs(detected)) EndFeed();
         copy.Enabled=detected!=null;
-        folder.Text=detected?.Endpoint ?? (ambiguous?"Несколько серверов — выберите папку":"Ожидание SRCDS и плагина 1.1");
+        folder.Text=detected?.Endpoint ?? (ambiguous?"Несколько серверов — выберите папку":
+            running?"SRCDS найден, нет адреса от плагина":"Сервер SRCDS не запущен");
         if(game!=null && game.HasExited) { Disconnect(); wanted=cfg.Auto; }
         if(game==null) {
             game=Game.Find();
@@ -148,7 +149,9 @@ internal sealed class MainForm : Form {
             return;
         }
         if(detected==null) {
-            Set(Stage.Initializing,"Поиск локального сервера",ambiguous?"Выберите папку нужного сервера.":"Проверьте srcds_win64, -insecure, sv_lan 1 и strafe_local.smx версии 1.1.");
+            Set(Stage.Initializing,"Поиск локального сервера",ambiguous?"Выберите папку нужного сервера.":
+                running?"Проверьте -insecure и sv_lan 1 на сервере. В его консоли выполните sm plugins info strafe_local.":
+                "Запустите srcds.exe или srcds_win64.exe с -insecure и +sv_lan 1. Для старых плагинов BHOP используйте srcds.exe.");
             return;
         }
         if(session==null) {

@@ -80,6 +80,11 @@ internal static class Game {
 // Only inspect running local SRCDS instances. No probes or connections.
 internal sealed class LocalServer {
     public const int Magic=0x324C4153;
+    // Both dedicated servers run the same SourcePawn plugin and use the same
+    // fixed-width file format. This list is separate from the x64 game gate.
+    static readonly string[] ServerProcesses={"srcds_win64","srcds"};
+    internal static bool IsServerImage(string file) =>
+        ServerProcesses.Any(name=>string.Equals(Path.GetFileName(file),name+".exe",StringComparison.OrdinalIgnoreCase));
     public string Root {get;}
     public int Address {get;}
     public int Port {get;}
@@ -116,12 +121,15 @@ internal sealed class LocalServer {
         var matching=servers.Where(s=>s.Root.Equals(preferred,StringComparison.OrdinalIgnoreCase)).ToList();
         return matching.Count==1 ? matching[0] : null;
     }
-    internal static LocalServer Find(string preferred,out bool ambiguous) {
+    internal static LocalServer Find(string preferred,out bool ambiguous) => Find(preferred,out ambiguous,out _);
+    internal static LocalServer Find(string preferred,out bool ambiguous,out bool running) {
         var servers=new List<LocalServer>();
-        foreach(var p in Process.GetProcessesByName("srcds_win64")) {
+        running=false;
+        foreach(var p in ServerProcesses.SelectMany(name=>Process.GetProcessesByName(name))) {
             using(p) try {
                 string path=p.MainModule?.FileName;
-                if(string.IsNullOrEmpty(path)) continue;
+                if(!IsServerImage(path) || p.HasExited) continue;
+                running=true;
                 var server=Read(Path.GetDirectoryName(path),p.StartTime.ToUniversalTime(),Addresses());
                 if(server!=null && !p.HasExited) servers.Add(server);
             } catch(Exception ex) when(ex is IOException or InvalidOperationException or UnauthorizedAccessException

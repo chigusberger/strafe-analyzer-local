@@ -92,6 +92,10 @@ static class Program {
         return m;
     }
     static void Transport(string tmp) {
+        Check(LocalServer.IsServerImage(@"C:\BHOP\srcds.exe"),"Source dedicated server x86");
+        Check(LocalServer.IsServerImage(@"C:\BHOP\SRCDS_WIN64.EXE"),"Source dedicated server x64");
+        Check(!LocalServer.IsServerImage("cstrike_win64.exe") && !LocalServer.IsServerImage("srcds.exe.bak")
+            && !LocalServer.IsServerImage(null),"reject other images");
         var feed=new Feed(1);
         Check(feed.Poll(Packet(2,2,3),out _).Count==0,"old lease");
         var half=Packet(3); half.SetLength(half.Length-2);
@@ -129,6 +133,9 @@ static class Program {
         Check(LocalServer.Select(servers,"")==server,"automatic folder");
         servers.Add(new LocalServer(tmp+"-other",0,lan,30101));
         Check(LocalServer.Select(servers,"")==null && LocalServer.Select(servers,tmp)==server,"ambiguous server");
+        servers.Add(new LocalServer(tmp,10,lan,30102));
+        Check(LocalServer.Select(servers,tmp)==null,"cannot share one SourceMod data directory");
+        Check(!server.SameAs(new LocalServer(tmp,10,lan,30219)),"restart invalidates the previous session");
         using(var session=new Session(server)) {
             Check(session.Read(out _)==null && !session.Fresh,"no data");
             byte[] hello=File.ReadAllBytes(request);
