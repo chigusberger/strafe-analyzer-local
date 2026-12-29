@@ -56,6 +56,6 @@ jobs:
           sha256sum "$zip" > "$zip.sha256"
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Strafe Analyzer Local $GITHUB_REF_NAME" \
-            --notes "Windows x64 for local CS:S training. Extract the entire ZIP and read START-EN.txt. Use Insert → Appearance to adjust each panel. Existing SourceMod plugin 1.1 installations remain compatible." \
+            --notes "Color-coded Sync Trainer offsets and a last-strafe dial with a target mark and correction in degrees. Perfect stays at -1 tick. Extract the Windows x64 ZIP and read START-EN.txt. Existing SourceMod plugin 1.1 installations remain compatible." \
             "$zip" "$zip.sha256"
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json url,isDraft,assets

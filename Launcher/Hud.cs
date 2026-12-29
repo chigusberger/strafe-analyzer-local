@@ -25,6 +25,7 @@ internal sealed class Dashboard : IDisposable {
     public bool Recording, Replay, Estimated, Paused;
     readonly Font font=new Font("Segoe UI",14,FontStyle.Regular,GraphicsUnit.Pixel);
     readonly Font bold=new Font("Segoe UI",15,FontStyle.Bold,GraphicsUnit.Pixel);
+    readonly Font reading=new Font("Segoe UI",20,FontStyle.Bold,GraphicsUnit.Pixel);
     static readonly Color Bg=Color.FromArgb(11,17,26), Grid=Color.FromArgb(42,57,76);
     static readonly Color Text=Color.FromArgb(219,232,248), Dim=Color.FromArgb(155,176,203);
     Graphics g;
@@ -35,7 +36,7 @@ internal sealed class Dashboard : IDisposable {
     Size size;
     public Dashboard(Settings settings) { cfg=settings; Reset(); }
     public void Reset() { Engine=new Analyzer(2048,32,cfg.LossTolerance,cfg.Smooth); Paused=false; }
-    public void Dispose() { font.Dispose(); bold.Dispose(); foreach(var image in images) image?.Dispose(); }
+    public void Dispose() { font.Dispose(); bold.Dispose(); reading.Dispose(); foreach(var image in images) image?.Dispose(); }
     void Box(Color c,int x,int y,int w,int h) {
         using var brush=new SolidBrush(c);
         g.FillRectangle(brush,x,y,w,h);
@@ -218,6 +219,13 @@ internal sealed class Dashboard : IDisposable {
             }
         }
     }
+    internal static Color OffsetColor(int ticks)=>ticks switch {
+        <= -4 or >= 3 => Color.FromArgb(255,87,92),
+        -3 or 1 or 2 => Color.FromArgb(255,218,49),
+        -2 => Color.FromArgb(83,202,255),
+        -1 => Color.White,
+        0 => Color.FromArgb(72,235,128)
+    };
     void SyncList() {
         var list=Engine.Switches.Last(cfg.SwitchHistory);
         int h=40+list.Length*21;
@@ -231,19 +239,63 @@ internal sealed class Dashboard : IDisposable {
             int error=SyncTiming.Error(n);
             string detail=error==0?"Perfect":$"{(error<0?"Early":"Late")}  {Abs(error)}";
             Label($"{(s.Strafe==Direction.Left?"←":"→")}   {s.Strafes}",p.X+12,y,Side(s.Strafe));
-            Label($"{n:+0;-0;0}",p.X+88,y,Dim);
-            Label(detail,p.X+143,y,error==0?cfg.Synced:Text);
+            Color color=OffsetColor(n);
+            Box(Color.FromArgb(color.R/5,color.G/5,color.B/5),p.X+75,y,52,20);
+            using var brush=new SolidBrush(color);
+            using var format=new StringFormat { Alignment=StringAlignment.Center };
+            g.DrawString($"{n:+0;-0;0}",bold,brush,new PointF(p.X+101,y-1),format);
+            Label(detail,p.X+143,y,error==0?Color.White:Dim);
             y+=21;
         }
     }
+    // Halfway around the arc is the target, independent of speed and turn direction.
+    internal static float Sweep(double angle,double target)=>
+        target<=0 ? 0 : (float)Max(0,Min(270,135*angle/target));
+    void TurnGauge(int x,int y,(Direction side,double angle,double ideal)? turn) {
+        var state=g.Save();
+        g.SmoothingMode=SmoothingMode.AntiAlias;
+        int cx=x+61, cy=y+65;
+        var arc=new Rectangle(cx-51,cy-51,102,102);
+        using var track=new Pen(Color.FromArgb(49,67,88),10);
+        g.DrawArc(track,arc,135,270);
+        bool ready=turn.HasValue && turn.Value.ideal>0;
+        var data=turn.GetValueOrDefault();
+        var delta=Round(data.angle,1)-Round(data.ideal,1);
+        var cyan=Color.FromArgb(85,219,245);
+        var amber=Color.FromArgb(255,193,78);
+        if(ready) {
+            float sweep=Sweep(data.angle,data.ideal);
+            using var fill=new Pen(cyan,10);
+            if(sweep>0) g.DrawArc(fill,arc,135,Min(135,sweep));
+            if(sweep>135) {
+                using var over=new Pen(amber,10);
+                g.DrawArc(over,arc,270,sweep-135);
+            }
+        }
+        Line(Color.White,cx,cy-62,cx,cy-40,4);
+        using var center=new StringFormat { Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center };
+        g.DrawString(ready?$"{data.angle:0.0}°":"—",reading,Brushes.White,new PointF(cx,cy-4),center);
+        g.DrawString(ready?(data.side==Direction.Left?"LEFT":"RIGHT"):"",font,Brushes.LightSteelBlue,new PointF(cx,cy+18),center);
+        int u=x+135;
+        Label("Last strafe",u,y+12,Text,true);
+        if(ready) {
+            Label($"Target  {data.ideal:0.0}°",u,y+40,Color.White);
+            Label(delta==0?"On target":delta<0?"Turn more":"Turn less",u,y+67,delta>0?amber:cyan,true);
+            if(delta!=0) Label($"{Abs(delta):0.0}°",u,y+88,delta>0?amber:cyan,true);
+        } else {
+            Label("Switch twice",u,y+43,Dim);
+            Label("in the air",u,y+64,Dim);
+        }
+        g.Restore(state);
+    }
     void Info(Sample s,Sample[] window) {
         Tick t=s.Tick;
-        bool compass=cfg.MovementVectors||cfg.DeadZones;
+        bool compass=cfg.Details && (cfg.MovementVectors||cfg.DeadZones);
         bool low=cfg.FpsCheck && t.FpsMax>0 && t.FpsMax+0.01<1/t.Interval;
         bool extra=cfg.Details;
-        var turn=cfg.ShowAngles?Coaching.LastTurn(window):null;
+        var turn=s.CompletedTurn;
         int height=40+(cfg.ShowKeys?25:0)+(cfg.CoachingStats&&extra?60:0)+(low?20:0)+(cfg.JumpEstimate&&extra?20:0)+(compass?112:0)
-            +(cfg.Tempo?20:0)+(turn.HasValue?23:0)+(extra?20:0)+(Recording||Replay||Paused?21:0);
+            +(cfg.Tempo?20:0)+(cfg.ShowAngles?122:0)+(extra?20:0)+(Recording||Replay||Paused?21:0);
         var p=Place(Widget.Info,cfg.InfoX,cfg.InfoY,282,height);
         Box(Bg,p.X,p.Y,282,height);
         int x=p.X+12,y=p.Y+8;
@@ -261,9 +313,9 @@ internal sealed class Dashboard : IDisposable {
             if(s.Mouse!=Direction.None) Label(s.Mouse==Direction.Left?"←":"→",u,y,Side(s.Mouse));
             y+=25;
         }
-        if(turn.HasValue) {
-            Label($"{(turn.Value.side==Direction.Left?"Left":"Right")}  {turn.Value.angle:0.0}°     target  {turn.Value.ideal:0.0}°",x,y,Text);
-            y+=23;
+        if(cfg.ShowAngles) {
+            TurnGauge(x,y,turn);
+            y+=122;
         }
         if(cfg.CoachingStats && extra) {
             double? ratio=Coaching.Sensitivity(window);

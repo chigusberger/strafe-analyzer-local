@@ -212,7 +212,7 @@ internal sealed class LayoutEditor : Panel {
             var settings=view.Config;
             var fields=TypeDescriptor.GetProperties(settings).Cast<PropertyDescriptor>()
                 .Where(p=>p.IsBrowsable && p.Category.StartsWith((index+1)+" "))
-                .OrderBy(p=>p.Name is "CoachingStats" or "JumpEstimate").ToArray();
+                .OrderBy(p=>IsDetail(p.Name)).ToArray();
             for(int i=0;i<fields.Length;i++) {
                 var field=fields[i];
                 var value=field.GetValue(settings);
@@ -227,13 +227,13 @@ internal sealed class LayoutEditor : Panel {
                 if(value is bool flag) {
                     var check=new CheckBox { Name=field.Name,Text=" "+caption,Checked=flag,ForeColor=flag?Paper:Color.LightSlateGray,
                         Bounds=new Rectangle(x+6,y+(index==0?0:8),201,34),Cursor=Cursors.Hand };
-                    if(field.Name is "CoachingStats" or "JumpEstimate") check.Visible=settings.Details;
+                    if(IsDetail(field.Name)) check.Visible=settings.Details;
                     check.CheckedChanged+=(_,_)=> {
                         check.ForeColor=check.Checked?Paper:Color.LightSlateGray;
                         Change(check.Checked);
                         if(field.Name=="Details") {
                             foreach(CheckBox item in pages.Controls.OfType<CheckBox>())
-                                if(item.Name is "CoachingStats" or "JumpEstimate") item.Visible=settings.Details;
+                                if(IsDetail(item.Name)) item.Visible=settings.Details;
                         }
                     };
                     pages.Controls.Add(check);
@@ -291,6 +291,7 @@ internal sealed class LayoutEditor : Panel {
             Arrange();
         } finally { pages.ResumeLayout(); }
     }
+    static bool IsDetail(string name)=>name is "CoachingStats" or "JumpEstimate" or "MovementVectors" or "DeadZones";
     void ToggleSize() {
         collapsed=!collapsed;
         fold.Text=collapsed?"+":"−";

@@ -1,4 +1,4 @@
-Strafe Analyzer Local 1.2.0  |  Windows x64
+Strafe Analyzer Local 1.2.1  |  Windows x64
 
 Extract the entire ZIP. Keep the executable, configuration file and Core DLL together.
 Requires .NET Framework 4.7.2 or newer. No account or remote backend is required.
@@ -33,6 +33,17 @@ protected or public sessions with this setup.
    as Perfect. At zero offset the key was one tick late.
 6. Disable stops the feed. Settings, logs and recordings are stored under
    %LOCALAPPDATA%\StrafeAnalyzerLocal. Back up this folder before downgrading.
+
+Reading the HUD
+The Last strafe dial compares the turn between two synchronized switches
+with the sum of ideal angles over those ticks. The white mark at the top
+is the target. Cyan stops short for an underturn. Amber shows overshoot.
+The arc spans zero to twice the target. The numeric result is uncapped.
+Turn more or Turn less gives the difference in degrees. The graph below
+shows one tick at a time. Show details restores the movement compass.
+Sync Trainer colors the measured offset in ticks. Below -3 and from +3 up
+are red. -3, +1 and +2 are yellow. -2 is light blue, -1 is white (Perfect)
+and 0 is green (one tick late relative to the target).
 
 The external HUD needs windowed or borderless mode. No injection or input
 automation. The route is a top-down preview. Landing estimates ignore geometry.

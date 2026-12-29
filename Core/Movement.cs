@@ -38,6 +38,7 @@ public sealed class Sample {
     public Sync State;
     public int Jumps, Strafes;
     public int? Latency, RiseTicks;
+    public (Direction side,double angle,double ideal)? CompletedTurn;
     public Timing? Grade=>Latency.HasValue ? SyncTiming.Grade(Latency.Value) : (Timing?)null;
     public bool Lost, Takeoff, Break;
 }
@@ -163,6 +164,10 @@ public sealed class Analyzer {
         if(s.Mouse!=Direction.None) risingSide=s.Mouse;
         groundTicks=t.Ground ? Min(2,groundTicks+1) : 0;
         History.Add(s);
+        // Keep the last reading available after landing, including during replay seeks.
+        s.CompletedTurn=prev?.CompletedTurn;
+        if(s.Latency.HasValue && s.Strafes>=2)
+            s.CompletedTurn=Coaching.LastTurn(History.Last(History.Count)) ?? s.CompletedTurn;
         return s;
     }
 }

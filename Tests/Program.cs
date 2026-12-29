@@ -52,6 +52,7 @@ static class Program {
             Check(s.Latency==-1 && s.Strafes==2 && s.Grade==Timing.Perfect,"one tick lead is perfect");
             var turn=Coaching.LastTurn(a.History.Last(4));
             Check(turn?.side==Direction.Right,"completed right strafe");
+            Check(s.CompletedTurn==turn,"dial captures completed turn");
             Near(turn.Value.angle,3,"sum of wrapped turns");
             Near(turn.Value.ideal,a.History[1].Ideal+a.History[2].Ideal,"sum of targets");
             Check(Coaching.LastTurn(a.History.Last(2))==null,"ignore incomplete turn");
@@ -61,7 +62,7 @@ static class Program {
             Check(a.Add(Frame(9,179,Left|Right,500)).State==Sync.Counter,"counter");
             Check(a.Add(Frame(10,179,0,500)).Mouse==Direction.None,"no movement");
             Check(a.Add(Frame(10,179,0,500))==null,"duplicate");
-            Check(a.Add(Frame(13,1,0,0)).Break && a.Switches.Count==0,"gap");
+            Check(a.Add(Frame(13,1,0,0)).Break && a.Switches.Count==0 && !a.Latest.CompletedTurn.HasValue,"gap");
             a.Reset(); a.Add(Frame(1,0,0,0,true));
             Check(!a.Add(Frame(2,0,0,0)).Takeoff,"walked off ledge");
         }
@@ -244,6 +245,16 @@ static class Program {
         Console.WriteLine("PASS HUD hit testing, drag, edges, saved layout and reset");
     }
     static void Visuals(string screenshots) {
+        var red=Color.FromArgb(255,87,92);
+        var yellow=Color.FromArgb(255,218,49);
+        var expected=new[]{red,red,yellow,Color.FromArgb(83,202,255),Color.White,Color.FromArgb(72,235,128),yellow,yellow,red,red};
+        for(int i=0;i<expected.Length;i++) Check(Dashboard.OffsetColor(i-5)==expected[i],"offset color "+(i-5));
+        Near(Dashboard.Sweep(50,100),67.5,"short turn");
+        Near(Dashboard.Sweep(100,100),135,"target at twelve");
+        Near(Dashboard.Sweep(150,100),202.5,"overturn");
+        Near(Dashboard.Sweep(400,100),270,"capped arc");
+        Near(Dashboard.Sweep(10,0),0,"missing target");
+        Console.WriteLine("PASS sync color boundaries and strafe dial");
         var cfg=new Settings();
         using var dash=new Dashboard(cfg);
         dash.Map="bhop_test";
