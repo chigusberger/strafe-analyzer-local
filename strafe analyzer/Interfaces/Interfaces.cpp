@@ -26,16 +26,21 @@ namespace
 
 	bool IsExpectedCssClientBuild(HMODULE module)
 	{
-		if (!module)
+		if (!module || !IsReadableRange(module, sizeof(IMAGE_DOS_HEADER)))
 			return false;
 
-		const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(module);
-		if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0)
+		const auto base = reinterpret_cast<const uint8_t*>(module);
+		const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+		if (dos->e_magic != IMAGE_DOS_SIGNATURE ||
+			dos->e_lfanew < static_cast<LONG>(sizeof(IMAGE_DOS_HEADER)) ||
+			dos->e_lfanew > 0x100000)
 			return false;
 
-		const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(
-			reinterpret_cast<const uint8_t*>(module) + dos->e_lfanew);
+		const auto ntAddress = base + dos->e_lfanew;
+		if (!IsReadableRange(ntAddress, sizeof(IMAGE_NT_HEADERS64)))
+			return false;
 
+		const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(ntAddress);
 		return nt->Signature == IMAGE_NT_SIGNATURE &&
 			nt->FileHeader.Machine == IMAGE_FILE_MACHINE_AMD64 &&
 			nt->FileHeader.TimeDateStamp == kCssClientTimestamp &&
@@ -155,6 +160,18 @@ bool Interfaces::Initialize()
 	if (game_engine != ENGINE_CSS)
 		return false;
 
+#ifdef _WIN64
+	// Reject unknown client builds before invoking any game-provided factory.
+	// Interface discovery itself is version-tolerant, but this research build
+	// has only been fingerprinted against one exact x64 client image.
+	const auto clientModule = GetModuleHandleA("client.dll");
+	if (!IsExpectedCssClientBuild(clientModule))
+	{
+		LogMessage("Unsupported client.dll PE fingerprint; no interface factories were called.");
+		return false;
+	}
+#endif
+
 	client = seek_interface<IBaseClientDLL>("client.dll", "VClient");
 	ent_list = seek_interface<IClientEntityList>("client.dll", "VClientEntityList");
 	engine = seek_interface<IVEngineClient>("engine.dll", "VEngineClient");
@@ -169,13 +186,6 @@ bool Interfaces::Initialize()
 		return false;
 
 #ifdef _WIN64
-	const auto clientModule = GetModuleHandleA("client.dll");
-	if (!IsExpectedCssClientBuild(clientModule))
-	{
-		LogMessage("Unsupported client.dll PE fingerprint; x64 resolver refused to continue.");
-		return false;
-	}
-
 	LogMessage("CS:S x64 client.dll fingerprint validated.");
 	LogMessage("Required public interfaces were found.");
 	LogInterfaceVtable("VClient", client, 64);
