@@ -533,3 +533,16 @@ The RTTI establishes the ClientMode inheritance hierarchy and the existence of C
 - No new hook candidate is justified by this pass.
 
 The next useful evidence must come from a proven call site that constructs or retrieves the `ClientModeCSNormal` object, or a command-processing function whose argument is independently shown to be a `CUserCmd*`. Merely finding more RTTI references cannot close either ABI question. The x64 hook and field-access guards remain in force.
+
+
+## Build fingerprint gate moved ahead of interface discovery (2026-12-29)
+
+The x64 resolver previously queried public interfaces from client/engine/VGUI modules before validating the `client.dll` fingerprint. Although it did not install hooks, invoking a factory on an unknown game build is unnecessary exposure to version-specific code. The exact PE fingerprint is now checked before any game-provided interface factory is called.
+
+The PE header check is also bounded:
+- the DOS header must be readable;
+- `e_lfanew` must be positive, at least the DOS header size, and no greater than 1 MiB;
+- the complete NT header must be readable before fields are inspected;
+- machine, optional-header magic, timestamp and image size must all match the known x64 image.
+
+This is a meaningful fail-closed improvement: unsupported client builds are rejected before interface discovery, rather than after it. Supported build discovery continues only for the exact fingerprint already analyzed. The x64 hook guard and safe-mode exit remain unchanged.
