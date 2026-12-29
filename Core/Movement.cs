@@ -10,6 +10,13 @@ namespace StrafeAnalyzer;
 public enum Buttons { Jump=2, Duck=4, Forward=8, Back=16, Left=512, Right=1024 }
 public enum Direction { Left=-1, None=0, Right=1, Forward, Back, ForwardLeft, ForwardRight, BackLeft, BackRight, Counter }
 public enum Sync { Counter, Synced, Missed }
+public enum Timing { Early, Perfect, Late }
+
+public static class SyncTiming {
+    public const int Target=-1;
+    public static int Error(int raw)=>raw-Target;
+    public static Timing Grade(int raw)=>raw==Target ? Timing.Perfect : raw<Target ? Timing.Early : Timing.Late;
+}
 
 public sealed class Tick {
     public int Number, Command, FpsMax=-1;
@@ -31,6 +38,7 @@ public sealed class Sample {
     public Sync State;
     public int Jumps, Strafes;
     public int? Latency, RiseTicks;
+    public Timing? Grade=>Latency.HasValue ? SyncTiming.Grade(Latency.Value) : (Timing?)null;
     public bool Lost, Takeoff, Break;
 }
 
@@ -93,7 +101,7 @@ public sealed class Analyzer {
     public static double Perfect(double speed, double interval, double airAccel) =>
         Atan2(Min(30,interval*30*airAccel),speed)*180/PI;
 
-    // Original mouse run minus key run, including neutral ticks. A positive value means late keys.
+    // Keep the measured mouse run minus key run. Grade against the target separately.
     int Latency(Direction side) {
         int mouse=0, key=0;
         for(int i=History.Count-1;i>=0;i--) {
@@ -161,6 +169,21 @@ public sealed class Analyzer {
 
 // README-only instruments in upstream. Estimates are passive and use no map or engine memory.
 public static class Coaching {
+    // Measure the last complete interval between synced switches in the same jump chain.
+    public static (Direction side,double angle,double ideal)? LastTurn(Sample[] window) {
+        int end=Array.FindLastIndex(window,s=>s.Latency.HasValue);
+        if(end<=0 || window[end].Strafes<2) return null;
+        var side=window[end].Strafe==Direction.Left ? Direction.Right : Direction.Left;
+        double angle=0, ideal=0;
+        for(int i=end-1;i>=0;i--) {
+            var s=window[i];
+            if(s.Break || s.Strafe!=side || s.Strafes!=window[end].Strafes-1) return null;
+            angle+=side==Direction.Left ? s.Delta : -s.Delta;
+            ideal+=s.Ideal;
+            if(s.Latency.HasValue) return (side,angle,ideal);
+        }
+        return null;
+    }
     public static double? Sensitivity(Sample[] window) {
         var air=window.Where(s=>!s.Tick.Ground && !s.Break && !s.Lost && s.State==Sync.Synced && s.Speed>30 && s.Ideal>0).ToArray();
         if(air.Length<8) return null;

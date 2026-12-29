@@ -21,16 +21,26 @@ internal static class Game {
     static extern IntPtr CommandLineToArgvW(string line,out int argc);
     [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr p);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h,uint flags);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    internal static void ReturnFocus(Process process,IntPtr editor) {
+        if(process==null || process.HasExited || GetForegroundWindow()!=editor) return;
+        var h=process.MainWindowHandle;
+        if(h!=IntPtr.Zero && !IsIconic(h)) SetForegroundWindow(h);
+    }
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h,out Rectangle rect);
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h,ref Point point);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
     internal static bool Pressed(int key) => (GetAsyncKeyState(key)&0x8000)!=0;
-    internal static bool Visible(Process process,out Rectangle area) {
+    internal static bool Visible(Process process,out Rectangle area,IntPtr editor=default) {
         area=Rectangle.Empty;
         if(process==null || process.HasExited) return false;
         IntPtr h=process.MainWindowHandle;
         var origin=new Point();
-        if(h==IntPtr.Zero || h!=GetForegroundWindow() || !GetClientRect(h,out area) || !ClientToScreen(h,ref origin)) return false;
+        var foreground=GetForegroundWindow();
+        bool editing=editor!=IntPtr.Zero && (foreground==editor || GetAncestor(foreground,3)==editor);
+        if(h==IntPtr.Zero || IsIconic(h) || (h!=foreground && !editing) || !GetClientRect(h,out area) || !ClientToScreen(h,ref origin)) return false;
         area.Location=origin;
         return area.Width>=640 && area.Height>=480;
     }

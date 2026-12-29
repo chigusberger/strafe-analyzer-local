@@ -48,9 +48,14 @@ static class Program {
             s=a.Add(Frame(6,178,Left,500));
             Check(s.State==Sync.Missed,"key early");
             s=a.Add(Frame(7,179,Left,500));
-            Check(s.Latency==-1 && s.Strafes==2,"early");
+            Check(s.Latency==-1 && s.Strafes==2 && s.Grade==Timing.Perfect,"one tick lead is perfect");
+            var turn=Coaching.LastTurn(a.History.Last(4));
+            Check(turn?.side==Direction.Right,"completed right strafe");
+            Near(turn.Value.angle,3,"sum of wrapped turns");
+            Near(turn.Value.ideal,a.History[1].Ideal+a.History[2].Ideal,"sum of targets");
+            Check(Coaching.LastTurn(a.History.Last(2))==null,"ignore incomplete turn");
             s=a.Add(Frame(8,178,Right,500));
-            Check(s.Latency==0 && s.Strafes==3,"perfect");
+            Check(s.Latency==0 && s.Strafes==3 && s.Grade==Timing.Late && SyncTiming.Error(0)==1,"zero is late");
             Check(a.History.Count==4 && a.History[0].Tick.Number==5 && a.Switches.Count==2 && a.Switches[0].Latency==-1,"ring");
             Check(a.Add(Frame(9,179,Left|Right,500)).State==Sync.Counter,"counter");
             Check(a.Add(Frame(10,179,0,500)).Mouse==Direction.None,"no movement");
@@ -59,6 +64,8 @@ static class Program {
             a.Reset(); a.Add(Frame(1,0,0,0,true));
             Check(!a.Add(Frame(2,0,0,0)).Takeoff,"walked off ledge");
         }
+        Check(SyncTiming.Grade(-2)==Timing.Early && SyncTiming.Error(-2)==-1 && SyncTiming.Error(-1)==0
+            && SyncTiming.Error(1)==2 && new Sample().Grade==null,"signed error against -1");
         var engine=new Analyzer();
         Check(engine.Add(null)==null,"missing");
         foreach(float bad in new[]{float.NaN,float.PositiveInfinity,float.NegativeInfinity}) {
@@ -189,6 +196,39 @@ static class Program {
         Check(c.Auto && c.History==4 && c.Ideal.ToArgb()==Color.Tomato.ToArgb() && c.SyncX==90 && c.Mode==Mode.KZ && c.GraphY==60 && c.PathStyle==PathStyle.Dots,"settings");
         Console.WriteLine("PASS binary recording and settings round trip");
     }
+    static void Layout(string tmp) {
+        var cfg=new Settings();
+        using var dash=new Dashboard(cfg);
+        for(int i=1;i<=100;i++) dash.Engine.Add(T(i));
+        using var b=new Bitmap(1280,720);
+        using var g=Graphics.FromImage(b);
+        void Draw()=>dash.Render(g,b.Size,true);
+        Draw();
+        foreach(var id in new[]{Widget.Graph,Widget.Info,Widget.Route,Widget.Sync}) {
+            var box=dash.Bounds[(int)id];
+            Check(dash.Hit(new Point(box.X+8,box.Y+10))==id,"hit "+id);
+            box.Location=new Point(413,275);
+            dash.Move(id,box,b.Size); Draw();
+            Check(dash.Bounds[(int)id]==box,"drag "+id);
+            box.Location=new Point(-800,1000);
+            dash.Move(id,box,b.Size); Draw();
+            Check(dash.Bounds[(int)id].Left==0 && dash.Bounds[(int)id].Bottom==720,"clamp "+id);
+            if(id==Widget.Graph) Check(!cfg.Centered,"release graph centering");
+            cfg.ResetLayout(); Draw();
+        }
+        dash.Move(Widget.Menu,new Rectangle(127,64,399,410),b.Size);
+        dash.Move(Widget.Graph,new Rectangle(245,158,449,258),b.Size);
+        var path=Path.Combine(tmp,"layout.xml");
+        cfg.Save(path);
+        var restored=Settings.Load(path);
+        Check(restored.MenuY==cfg.MenuY && restored.MenuX==cfg.MenuX && restored.GraphX==cfg.GraphX
+            && restored.GraphY==cfg.GraphY && !restored.Centered,"fractional positions persist");
+        cfg.SyncTrainer=false; Draw();
+        Check(dash.Bounds[(int)Widget.Sync].IsEmpty,"hidden panel hit area removed");
+        cfg.ResetLayout();
+        Check(!cfg.SyncTrainer && cfg.Centered && cfg.GraphY==80 && cfg.MenuX==50,"reset positions only");
+        Console.WriteLine("PASS HUD hit testing, drag, edges, saved layout and reset");
+    }
     static void Visuals(string screenshots) {
         var cfg=new Settings();
         using var dash=new Dashboard(cfg);
@@ -259,7 +299,7 @@ static class Program {
     static int Main(string[] args) {
         try {
             var tmp=Directory.CreateDirectory(Path.Combine("artifacts","tests",Guid.NewGuid().ToString("N"))).FullName;
-            Local.Root=tmp; Movement(); BatchedCommands(); Transport(tmp); Persistence(tmp); Visuals(Environment.GetEnvironmentVariable("SAL_PREVIEW"));
+            Local.Root=tmp; Movement(); BatchedCommands(); Transport(tmp); Persistence(tmp); Layout(tmp); Visuals(Environment.GetEnvironmentVariable("SAL_PREVIEW"));
             foreach(var path in args) Extra(path);
             Console.WriteLine("PASS "+checks+" checks"); return 0;
         } catch(Exception ex) { Console.Error.WriteLine(ex); return 1; }

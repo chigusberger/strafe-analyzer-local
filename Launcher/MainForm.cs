@@ -30,7 +30,8 @@ internal sealed class MainForm : Form {
     string recorded, blocked, lastMessage;
     long nextScan;
     bool wanted, disabled;
-    Form options, playback;
+    Playback playback;
+    LayoutEditor options;
     public MainForm() {
         Text="spicy's strafe analyzer   /   local";
         BackColor=Ink; ForeColor=Paper; Font=new Font("Segoe UI",10);
@@ -40,7 +41,7 @@ internal sealed class MainForm : Form {
         ClientSize=new Size(604,361);
         try { cfg=Settings.Load(Local.Config); }
         catch(Exception ex) { Local.Log(ex.Message); cfg=new Settings(); }
-        view=new Dashboard(cfg); hud=new Hud(view);
+        view=new Dashboard(cfg); hud=new Hud(view,Save,CloseEditor);
         Caption("Strafe Analyzer",20,15,350,34,Paper,17);
         Caption("SOURCE    /    LOCAL     x64",375,24,210,25,Muted,10);
         state=Caption("",22,64,562,30,Accent,14);
@@ -122,7 +123,7 @@ internal sealed class MainForm : Form {
         nextScan=0;
     }
     void EndFeed() {
-        StopRecording(); session?.Dispose(); session=null; hud.Hide(); view.Reset(); held.Clear();
+        StopRecording(); session?.Dispose(); session=null; HideHud(); view.Reset();
     }
     void Disconnect() {
         EndFeed(); game?.Dispose(); game=null; blocked=null;
@@ -185,23 +186,26 @@ internal sealed class MainForm : Form {
             }
             if(!session.Fresh || view.Engine.Latest==null) {
                 if(stage==Stage.Ready) { StopRecording(); view.Reset(); }
-                hud.Hide();
+                HideHud();
                 if(session.Timeout) Set(Stage.Error,"Нет свежих тиков","В консоли игры выполните connect "+session.Server.Endpoint+" и войдите в команду. Ожидание продолжается.");
                 else Set(Stage.Initializing,"Инициализация анализатора","Ожидание команд живого игрока на локальном сервере.");
                 return;
             }
             if(stage!=Stage.Ready || reset) Set(Stage.Ready,"Анализатор готов",view.Map+"   ·   "+(1/view.Engine.Latest.Tick.Interval).ToString("0.#")+" Hz   ·   SourceMod");
-            if(!Game.Visible(game,out var area)) { hud.Hide(); held.Clear(); return; }
-            if(Edge(Keys.Insert)) Options();
+            if(!Game.Visible(game,out var area,hud.Editing?hud.Handle:IntPtr.Zero)) { HideHud(); return; }
+            if(hud.Bounds!=area) hud.Bounds=area;
+            if(!hud.Visible) hud.Show();
+            if(Edge(Keys.Insert)) {
+                if(hud.Editing) CloseEditor(); else hud.Edit(true);
+            }
+            hud.Invalidate();
+            if(hud.Editing) return;
             if(Edge(Keys.F1) && writer==null) ToggleRecording();
             if(Edge(Keys.F2)) StopRecording();
             if(Edge(Keys.F3) && writer==null) { view.Reference=Array.Empty<Sample>(); activity.Text="Маршрут скрыт. Файл сохранён."; }
             if(Edge(Keys.Pause) && writer==null) {
                 if(view.Paused) view.Reset(); else view.Paused=true;
             }
-            if(hud.Bounds!=area) hud.Bounds=area;
-            if(!hud.Visible) hud.Show();
-            hud.Invalidate();
         } catch(Exception ex) {
             Disconnect();
             Set(Stage.Error,"Ошибка инициализации",ex.Message);
@@ -253,7 +257,7 @@ internal sealed class MainForm : Form {
         EndFeed();
         view.Reference=samples; view.ReferenceMap=view.Map=map;
         view.Replay=true; view.Estimated=dialog.FileName.EndsWith(".replay",StringComparison.OrdinalIgnoreCase);
-        playback=new Playback(view,samples) {Text=Path.GetFileName(dialog.FileName)+"   ·   "+map};
+        playback=new Playback(view,samples,Save) {Text=Path.GetFileName(dialog.FileName)+"   ·   "+map};
         copy.Enabled=false; folder.Text="Просмотр повтора";
         playback.FormClosed+=(_,_)=> {
             playback=null; view.Replay=view.Estimated=false; view.Reset(); nextScan=0;
@@ -261,19 +265,24 @@ internal sealed class MainForm : Form {
         Set(Stage.Replay,"Локальный повтор",view.Estimated?"shavit v12 • скорость по координатам, физика из настроек":"Закройте окно повтора для возврата к игре.");
         playback.Show();
     }
+    void HideHud() {
+        hud.Edit(false); hud.Hide(); held.Clear();
+    }
+    void CloseEditor() {
+        hud.Edit(false);
+        Game.ReturnFocus(game,hud.Handle);
+    }
     void Options() {
-        if(options!=null) { options.Close(); return; }
-        options=new Form {Text="Strafe Analyzer   /   Настройки",ClientSize=new Size(430,610),BackColor=Ink,StartPosition=FormStartPosition.CenterScreen};
-        var grid=new PropertyGrid {Dock=DockStyle.Fill,SelectedObject=cfg,ViewBackColor=Panel,ViewForeColor=Paper,LineColor=Ink,
-            CategoryForeColor=Accent,HelpBackColor=Ink,HelpForeColor=Paper,ToolbarVisible=false,HelpVisible=false};
-        grid.PropertyValueChanged+=(_,e)=> {
-            Save(); grid.Refresh();
-            if(playback==null && e.ChangedItem.PropertyDescriptor.Name is ("LossTolerance" or "Smooth")) view.Reset();
-            playback?.Invalidate();
-        };
-        options.Controls.Add(grid);
-        options.FormClosed+=(_,_)=>{ options=null; Save(); };
-        options.Show(this); options.Activate();
+        if(options?.Visible==true) { options.SetOpen(false); return; }
+        if(playback!=null) { playback.Activate(); playback.ToggleEditor(); return; }
+        if(stage==Stage.Ready && Game.Visible(game,out var area,Handle)) {
+            hud.Bounds=area;
+            if(!hud.Visible) hud.Show();
+            hud.Edit(true);
+            return;
+        }
+        options??=new LayoutEditor(this,view,()=>ClientSize,Save,Options);
+        options.SetOpen(true);
     }
 }
 
@@ -284,13 +293,16 @@ internal sealed class Playback : Form {
     readonly Timer timer=new Timer {Interval=16};
     readonly Stopwatch clock=new Stopwatch();
     int index=-1, start;
-    public Playback(Dashboard dashboard,Sample[] data) {
+    readonly LayoutEditor editor;
+    Size Viewport=>new Size(ClientSize.Width,ClientSize.Height-82);
+    public Playback(Dashboard dashboard,Sample[] data,Action save) {
         view=dashboard; samples=data;
         ClientSize=new Size(1120,730); MinimumSize=new Size(760,560);
         StartPosition=FormStartPosition.CenterScreen; DoubleBuffered=true; BackColor=Color.FromArgb(26,35,47);
         slider=new TrackBar {Dock=DockStyle.Bottom,Minimum=0,Maximum=data.Length-1,TickStyle=TickStyle.None};
         var play=new Button {Dock=DockStyle.Bottom,Height=34,Text="▶   Воспроизвести",ForeColor=Color.White,FlatStyle=FlatStyle.Flat};
         Controls.Add(slider); Controls.Add(play);
+        editor=new LayoutEditor(this,view,()=>Viewport,save,ToggleEditor);
         void Stop() { timer.Stop(); clock.Reset(); play.Text="▶   Воспроизвести"; }
         play.Click+=(_,_)=> {
             if(timer.Enabled) { Stop(); return; }
@@ -317,5 +329,10 @@ internal sealed class Playback : Form {
         }
         Invalidate();
     }
-    protected override void OnPaint(PaintEventArgs e) => view.Render(e.Graphics,new Size(ClientSize.Width,ClientSize.Height-82));
+    internal void ToggleEditor()=>editor.SetOpen(!editor.Visible);
+    protected override bool ProcessCmdKey(ref Message msg,Keys key) {
+        if(key==Keys.Insert) { if((msg.LParam.ToInt64() & (1L<<30))==0) ToggleEditor(); return true; }
+        return base.ProcessCmdKey(ref msg,key);
+    }
+    protected override void OnPaint(PaintEventArgs e) => view.Render(e.Graphics,Viewport,editor?.Visible==true);
 }
