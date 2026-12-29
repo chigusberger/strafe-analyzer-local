@@ -507,3 +507,29 @@ This closes the investigation branch through `0x5F7C98`: it is useful evidence a
 ### Revised next target
 
 Search the actual ClientMode RTTI/vftable construction and factory/global registration independently, rather than following the local-player global. For `CUserCmd`, continue from known command-processing call sites and trace field accesses only after the argument is proven to be a CUserCmd pointer.
+
+
+## RTTI cross-reference revalidation against the supplied PE image (2026-12-29)
+
+The x64 `client.dll` from `bin(1).zip` was re-opened and the TypeDescriptor RVA references were scanned directly in the raw PE bytes. The expected references are present:
+
+| TypeDescriptor RVA | Raw file references |
+|---|---|
+| `ClientModeCSNormal` `0x5E6398` | `0x54C55C`, `0x54C5C0`, `0x54C5F4` |
+| `ClientModeShared` `0x5E1A58` | `0x53CAFC`, `0x53CB58`, `0x53CBDC` |
+| `IClientMode` `0x5E1A30` | `0x53CA84`, `0x53CAC8` |
+| `CUserCmd` `0x5DFD20` | `0x5340BC`, `0x534100` |
+
+This independently confirms that the RTTI metadata for all four types is present in the exact supplied x64 image and that the previously recorded descriptor RVAs are consistent with the raw file. These raw references are metadata references, not proof of live object addresses or field offsets.
+
+The RTTI establishes the ClientMode inheritance hierarchy and the existence of CUserCmd as a type, but it does not expose a constructor path that can be safely followed to a live ClientMode object from the evidence currently available. Nor does it reveal CUserCmd member offsets. The runtime vtable capture from build #166 covers public interfaces only; it did not capture a ClientMode object or a CUserCmd instance.
+
+### Result of this pass
+
+- ClientMode RTTI metadata: revalidated against the exact supplied PE.
+- ClientMode runtime object/global: still not identified.
+- CreateMove virtual slot: still not identified.
+- CUserCmd member offsets: still not identified.
+- No new hook candidate is justified by this pass.
+
+The next useful evidence must come from a proven call site that constructs or retrieves the `ClientModeCSNormal` object, or a command-processing function whose argument is independently shown to be a `CUserCmd*`. Merely finding more RTTI references cannot close either ABI question. The x64 hook and field-access guards remain in force.
