@@ -47,6 +47,8 @@ GitHub Actions собирает Analyzer DLL (Release x64), публикует s
 - [x] Собрать Analyzer DLL для x64 и опубликовать x64 artifact (workflow #59; PE x64 проверен для EXE и DLL).
 - [x] Получить x64-бинарники CS:S и выполнить первичную PE/export/string/RTTI-инвентаризацию (см. [отчёт](docs/x64-binary-analysis.md)).
 - [x] По журналам реального запуска подтверждены PE fingerprint и обнаружение публичных интерфейсов. Предыдущая гипотеза об адресе ClientMode/CreateMove опровергнута статическим анализом; x64 хуки остаются отключены.
+- [x] Закрыть прямой доступ x64 к непроверенным netvar/offset-полям: NETVAR, NETVAR_PTR и OFFSET возвращают нейтральное значение, пока layout не подтверждён.
+- [x] Заблокировать x64 вызов непроверенного слота `IClientEntityList::get_client_entity`.
 - [ ] Подтвердить x64 ABI `ClientMode`, `CUserCmd`, `RecvProp`, RecvTable callbacks и методы Entity по реальному коду и данным.
 - [x] Удалён жёстко заданный список разрешённых удалённых серверов; Analyzer больше не зависит от `Servers.h` и `serverbrowser.dll` для запуска.
 - [x] Реализовать локальные JSON-конфигурации в `%LOCALAPPDATA%\\StrafeAnalyzerLocal\\Config` и добавить кнопки сохранения/загрузки.
