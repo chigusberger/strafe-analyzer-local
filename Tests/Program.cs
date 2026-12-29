@@ -9,6 +9,7 @@ using StrafeAnalyzer;
 using StrafeAnalyzer.Launcher;
 using static StrafeAnalyzer.Buttons;
 using static System.Math;
+using Forms=System.Windows.Forms;
 
 static class Program {
     static int checks;
@@ -241,6 +242,26 @@ static class Program {
             dash.Engine.Add(t);
         }
         var history=dash.Engine.History.Last(200);
+        using(var replay=new Playback(dash,history,()=>cfg.Clamp())) {
+            replay.StartPosition=Forms.FormStartPosition.Manual;
+            replay.Location=new Point(-30000,-30000); replay.ShowInTaskbar=false;
+            replay.Show(); replay.ToggleEditor();
+            var editor=replay.Controls.OfType<LayoutEditor>().Single();
+            var buttons=editor.Controls.OfType<Forms.Button>().ToArray();
+            var page=editor.Controls.OfType<Forms.Panel>().Single();
+            foreach(var tab in new[]{"Графики","Позиции","Маршрут","Цвета","Панели"}) {
+                buttons.Single(b=>b.Text==tab).PerformClick();
+                Check(editor.Visible && page.Controls.Count>0 && replay.ClientRectangle.Contains(editor.Bounds),"settings tab "+tab);
+            }
+            var details=(Forms.CheckBox)page.Controls["Details"];
+            Check(!page.Controls["CoachingStats"].Visible && !page.Controls["JumpEstimate"].Visible,"minimal HUD");
+            details.Checked=true;
+            Check(cfg.Details && page.Controls["CoachingStats"].Visible && page.Controls["JumpEstimate"].Visible,"optional hints");
+            details.Checked=false;
+            replay.ToggleEditor();
+            Check(!editor.Visible,"close settings");
+            replay.Close();
+        }
         Check(Coaching.Range(history,6)>0 && Coaching.Sensitivity(history)>0,"recommendation");
         Check(Coaching.Tempo(dash.Engine.Switches.Last(8))>0,"tempo");
         using(var zoom=new Dashboard(new Settings { VelocityGraph=false, DirectionGraph=false, ScrollGraph=false })) {

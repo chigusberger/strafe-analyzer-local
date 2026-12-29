@@ -22,8 +22,8 @@ internal sealed class Dashboard : IDisposable {
     }
     public string Map="", ReferenceMap="";
     public bool Recording, Replay, Estimated, Paused;
-    readonly Font font=new Font("Segoe UI",10,FontStyle.Regular,GraphicsUnit.Point);
-    readonly Font bold=new Font("Segoe UI",11,FontStyle.Bold,GraphicsUnit.Point);
+    readonly Font font=new Font("Segoe UI",14,FontStyle.Regular,GraphicsUnit.Pixel);
+    readonly Font bold=new Font("Segoe UI",15,FontStyle.Bold,GraphicsUnit.Pixel);
     static readonly Color Bg=Color.FromArgb(11,17,26), Grid=Color.FromArgb(42,57,76);
     static readonly Color Text=Color.FromArgb(219,232,248), Dim=Color.FromArgb(155,176,203);
     Graphics g;
@@ -76,7 +76,7 @@ internal sealed class Dashboard : IDisposable {
         Array.Clear(Bounds,0,Bounds.Length);
         if(Engine.Latest==null || viewport.Width<400 || viewport.Height<300) return;
         g=graphics; size=viewport;
-        g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
+        g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
         var last=Engine.Latest;
         var window=Engine.History.Last(512);
         if(cfg.StrafeTrainer || cfg.ScrollGraph || cfg.VelocityGraph || cfg.DirectionGraph) Graphs();
@@ -100,13 +100,16 @@ internal sealed class Dashboard : IDisposable {
         Label($"{last.Speed:0.0} u/s",x,y,Text,true);
         y+=25;
         if(cfg.StrafeTrainer) {
-            var turn=last.Delta>0?"влево":last.Delta<0?"вправо":"прямо";
+            var turn=last.Delta>0?"Влево":last.Delta<0?"Вправо":"Поворот";
             bool target=last.Speed>0 && last.Ideal>0;
             string ideal=target?$"{last.Ideal:0.00}°":"—";
             double diff=Round(Abs(last.Delta)-last.Ideal,2);
             string correction=!target?"":diff==0?"в цель":$"{(diff<0?"добавь":"убавь")} {Abs(diff):0.00}°";
-            Label($"За тик   {turn}  {Abs(last.Delta):0.00}°",x+120,y-25,Text,true);
-            Label($"Цель   {ideal}     {correction}",x,y,Dim);
+            Label($"{turn}  {Abs(last.Delta):0.00}°",x+127,y-25,Text,true);
+            if(target) {
+                Label($"Цель  {ideal}",x,y,Dim);
+                Label(correction,x+127,y,cfg.Synced);
+            }
             y+=22;
             if(cfg.Style==GraphStyle.Horizontal || cfg.Style==GraphStyle.Vertical) {
                 bool horiz=cfg.Style==GraphStyle.Horizontal;
@@ -128,7 +131,7 @@ internal sealed class Dashboard : IDisposable {
                 if(cfg.AutoScale) {
                     double peak=ticks.Max(s=>Max(s.DisplayYaw,s.Ideal));
                     limit=peak<=2 ? 2 : peak<=4 ? 4 : peak<=8 ? 8 : peak<=12 ? 12 : 20;
-                    Label($"0–{limit}°",x+w-52,y-22,Dim);
+                    if(cfg.Details) Label($"0–{limit}°",x+w-52,y-22,Dim);
                 }
                 int Y(double angle) => y+(int)Round(Min(limit,angle)*h/limit)*(cfg.Invert?1:-1)+(cfg.Invert?0:h);
                 Line(Grid,x,y+h/2,x+w,y+h/2);
@@ -191,70 +194,72 @@ internal sealed class Dashboard : IDisposable {
     }
     void SyncList() {
         var list=Engine.Switches.Last(cfg.SwitchHistory);
-        int h=55+list.Length*19;
-        var p=Place(Widget.Sync,cfg.SyncX,cfg.SyncY,265,h);
-        Box(Bg,p.X,p.Y,265,h);
-        Label("Sync Trainer",p.X+10,p.Y+6,Text,true);
-        Label("Perfect = −1 тик",p.X+139,p.Y+8,Dim);
-        int y=p.Y+30;
+        int h=40+list.Length*21;
+        var p=Place(Widget.Sync,cfg.SyncX,cfg.SyncY,246,h);
+        Box(Bg,p.X,p.Y,246,h);
+        Label("Синхронизация",p.X+12,p.Y+8,Text,true);
+        if(list.Length>0) Label($"{list.Count(s=>s.Grade==Timing.Perfect)} из {list.Length}",p.X+176,p.Y+8,cfg.Synced,true);
+        int y=p.Y+34;
         foreach(var s in list) {
             int n=s.Latency.Value;
             int error=SyncTiming.Error(n);
-            string detail=error==0?"Perfect":$"{s.Grade}  {Abs(error)} t";
-            Label($"J{s.Jumps}    S{s.Strafes}",p.X+10,y,Side(s.Strafe));
-            Label($"{n:+0;-0;0}",p.X+95,y,Dim);
-            Label(detail,p.X+145,y,error==0?cfg.Synced:Text);
-            y+=19;
+            string detail=error==0?"Perfect":$"{(error<0?"Рано":"Поздно")}  {Abs(error)}";
+            Label($"{(s.Strafe==Direction.Left?"←":"→")}   {s.Strafes}",p.X+12,y,Side(s.Strafe));
+            Label($"{n:+0;-0;0}",p.X+88,y,Dim);
+            Label(detail,p.X+143,y,error==0?cfg.Synced:Text);
+            y+=21;
         }
-        Label(list.Length==0?"Ожидание смены стрейфа":$"Perfect  {list.Count(s=>s.Grade==Timing.Perfect)} / {list.Length}    ср. сдвиг {list.Average(s=>s.Latency.Value):+0.0;-0.0;0} т.",p.X+10,y,Dim);
     }
     void Info(Sample s,Sample[] window) {
         Tick t=s.Tick;
         bool compass=cfg.MovementVectors||cfg.DeadZones;
-        int height=54+(cfg.ShowKeys?24:0)+(cfg.CoachingStats?60:0)+(cfg.FpsCheck?20:0)+(cfg.JumpEstimate?20:0)+(compass?112:0)
-            +(cfg.Tempo?20:0)+(cfg.ShowAngles?42:0);
+        bool low=cfg.FpsCheck && t.FpsMax>0 && t.FpsMax+0.01<1/t.Interval;
+        bool extra=cfg.Details;
+        var turn=cfg.ShowAngles?Coaching.LastTurn(window):null;
+        int height=40+(cfg.ShowKeys?25:0)+(cfg.CoachingStats&&extra?60:0)+(low?20:0)+(cfg.JumpEstimate&&extra?20:0)+(compass?112:0)
+            +(cfg.Tempo?20:0)+(turn.HasValue?23:0)+(extra?20:0)+(Recording||Replay||Paused?21:0);
         var p=Place(Widget.Info,cfg.InfoX,cfg.InfoY,282,height);
         Box(Bg,p.X,p.Y,282,height);
-        int x=p.X+10,y=p.Y+5;
-        string mode=Replay?(Estimated?"SHAVIT ~":"REPLAY"):Recording?"REC":"LIVE";
-        Label($"{mode}   {cfg.Mode}   {1/t.Interval:0.#} Hz   {(Paused?"II":Map)}",x,y,Recording?cfg.Lost:cfg.Ideal,true);
-        y+=23;
-        Label($"J{s.Jumps}   S{s.Strafes}    {s.State}    #{t.Number}",x,y,State(s));
-        y+=22;
+        int x=p.X+12,y=p.Y+8;
+        if(Recording||Replay||Paused) {
+            Label(Recording?"●  Запись":Paused?"Пауза":"Повтор",x,y,Recording?cfg.Lost:Dim); y+=21;
+        }
+        Label($"Прыжки   {s.Jumps}",x,y,Text,true);
+        Label($"Стрейфы   {s.Strafes}",x+132,y,Text,true);
+        y+=25;
         if(cfg.ShowKeys) {
             int u=x;
-            foreach(var pair in new[]{(Buttons.Forward,"W"),(Buttons.Left,"A"),(Buttons.Back,"S"),(Buttons.Right,"D"),(Buttons.Jump,"JMP"),(Buttons.Duck,"CTRL")}) {
+            foreach(var pair in new[]{(Buttons.Forward,"W"),(Buttons.Left,"A"),(Buttons.Back,"S"),(Buttons.Right,"D"),(Buttons.Jump,"Пробел"),(Buttons.Duck,"Ctrl")}) {
                 Label(pair.Item2,u,y,(t.Keys&pair.Item1)!=0?cfg.Synced:Dim); u+=pair.Item2.Length*9+13;
             }
-            Label(s.Mouse.ToString(),u,y,Side(s.Mouse)==Grid?Dim:Side(s.Mouse));
-            y+=24;
+            if(s.Mouse!=Direction.None) Label(s.Mouse==Direction.Left?"←":"→",u,y,Side(s.Mouse));
+            y+=25;
         }
-        if(cfg.CoachingStats) {
+        if(turn.HasValue) {
+            Label($"{(turn.Value.side==Direction.Left?"Влево":"Вправо")}  {turn.Value.angle:0.0}°     цель  {turn.Value.ideal:0.0}°",x,y,Text);
+            y+=23;
+        }
+        if(cfg.CoachingStats && extra) {
             double? ratio=Coaching.Sensitivity(window);
             var rise=window.LastOrDefault(a=>a.RiseTicks.HasValue);
             double? range=Coaching.Range(window,cfg.TargetStrafes);
-            Label("Sensitivity ~   "+(ratio.HasValue?$"× {ratio:0.00}":"—"),x,y,Text);
-            Label($"На стрейф при {cfg.TargetStrafes} за прыжок  ≈ "+(range.HasValue?$"{range:0.0}°":"—"),x,y+20,Text);
-            Label("Strafe delta   "+(rise==null?"—":$"{rise.RiseTicks} t to 80%"),x,y+40,Text);
+            Label("Чувствительность   "+(ratio.HasValue?$"× {ratio:0.00}":"—"),x,y,Text);
+            Label($"Угол для {cfg.TargetStrafes} стрейфов   "+(range.HasValue?$"{range:0.0}°":"—"),x,y+20,Text);
+            Label("До 80% цели   "+(rise==null?"—":$"{rise.RiseTicks} т."),x,y+40,Text);
             y+=60;
         }
-        if(cfg.FpsCheck) {
-            bool low=t.FpsMax>0 && t.FpsMax+0.01<1/t.Interval;
-            Label("fps_max   "+(t.FpsMax<0?"unavailable":t.FpsMax.ToString())+(low?"   below tickrate":""),x,y,low?cfg.Lost:Dim); y+=20;
-        }
+        if(low) { Label($"Низкий лимит кадров · {t.FpsMax} FPS",x,y,cfg.Lost); y+=20; }
         if(cfg.Tempo) {
             double? tempo=Coaching.Tempo(Engine.Switches.Last(cfg.SwitchHistory));
-            Label("Tempo   "+(tempo.HasValue?$"{tempo:0.00} switches/s":"—"),x,y,Text); y+=20;
+            Label("Смен в секунду   "+(tempo.HasValue?$"{tempo:0.00}":"—"),x,y,Text); y+=20;
         }
-        if(cfg.ShowAngles) {
-            var turn=Coaching.LastTurn(window);
-            Label(turn.HasValue?$"Стрейф {(turn.Value.side==Direction.Left?"влево":"вправо")}  {turn.Value.angle:0.0}°   цель {turn.Value.ideal:0.0}°":"Завершённый стрейф   —",x,y,Text);
-            Label($"Курс {t.Yaw:0}°   Наклон {t.Pitch:0}°   Крен {t.Roll:0}°",x,y+21,Dim); y+=42;
+        if(extra) {
+            Label($"Курс {t.Yaw:0}°   Наклон {t.Pitch:0}°   Крен {t.Roll:0}°",x,y,Dim); y+=20;
         }
-        if(cfg.JumpEstimate) {
+        if(cfg.JumpEstimate && extra) {
             var launch=window.LastOrDefault(a=>a.Takeoff);
             double? d=launch==null?null:Coaching.FlightDistance(s,launch.Tick.Z);
-            Label("Flat landing ~   "+(d.HasValue?$"{d:0} u remaining":"—"),x,y,Dim); y+=20;
+            Label("До приземления   "+(d.HasValue?$"≈ {d:0} ед.":"—"),x,y,Dim); y+=20;
         }
         if(!compass) return;
         int cx=x+58,cy=y+54;
@@ -275,14 +280,18 @@ internal sealed class Dashboard : IDisposable {
             if(t.ForwardMove!=0 || t.SideMove!=0) Vector(Coaching.WishYaw(t)-t.Yaw,cfg.Missed,40);
         }
         if(s.Speed>0) Vector(velocity-t.Yaw,cfg.Synced,44);
-        Label("View",x+125,y+12,cfg.Ideal); Label("Velocity",x+125,y+32,cfg.Synced);
-        Label("Wish direction",x+125,y+52,cfg.Missed); Label("Dead zone",x+125,y+72,cfg.Lost);
+        if(cfg.MovementVectors) {
+            Label("Взгляд",x+125,y+12,cfg.Ideal);
+            Label("Клавиши",x+125,y+52,cfg.Missed);
+        }
+        Label("Движение",x+125,y+32,cfg.Synced);
+        if(cfg.DeadZones) Label("Мёртвая зона",x+125,y+72,cfg.Lost);
     }
     void Route(Sample s,Sample[] history) {
         var p=Place(Widget.Route,cfg.RouteX,cfg.RouteY,212,208);
         Box(Bg,p.X,p.Y,212,208);
         bool reference=Reference.Length>1 && ReferenceMap==Map && !Replay;
-        Label(reference?"Route   /   reference":"Route   /   XY",p.X+10,p.Y+5,Text,true);
+        Label(reference?"Эталон":"Маршрут",p.X+12,p.Y+8,Text,true);
         int x=p.X+106,y=p.Y+113;
         double scale=85.0/cfg.DrawDistance;
         var source=reference ? Reference : history;

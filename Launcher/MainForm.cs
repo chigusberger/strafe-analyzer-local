@@ -33,7 +33,7 @@ internal sealed class MainForm : Form {
     Playback playback;
     LayoutEditor options;
     public MainForm() {
-        Text="spicy's strafe analyzer   /   local";
+        Text="Strafe Analyzer";
         BackColor=Ink; ForeColor=Paper; Font=new Font("Segoe UI",10);
         FormBorderStyle=FormBorderStyle.FixedSingle;
         MaximizeBox=false; StartPosition=FormStartPosition.CenterScreen;
@@ -42,28 +42,31 @@ internal sealed class MainForm : Form {
         try { cfg=Settings.Load(Local.Config); }
         catch(Exception ex) { Local.Log(ex.Message); cfg=new Settings(); }
         view=new Dashboard(cfg); hud=new Hud(view,Save,CloseEditor);
+        hud.InsertPressed+=()=>Guard(()=> {
+            if(stage!=Stage.Ready || !hud.Visible || !Game.Visible(game,out _,hud.Editing?hud.Handle:IntPtr.Zero)) return;
+            if(hud.Editing) CloseEditor(); else hud.Edit(true);
+        });
         Caption("Strafe Analyzer",20,15,350,34,Paper,17);
-        Caption("SOURCE    /    LOCAL     x64",375,24,210,25,Muted,10);
         state=Caption("",22,64,562,30,Accent,14);
         detail=Caption("",22,97,560,49,Paper);
-        Caption("Локальный сервер  /  IPv4 и порт",22,151,300,23,Muted);
+        Caption("Сервер",22,151,300,23,Muted);
         folder=Caption("Поиск сервера…",22,176,301,24,Paper);
         copy=ActionButton("Копировать",326,155,128,42,CopyAddress);
         copy.Enabled=false;
         server=ActionButton("Папка…",462,155,120,42,ChooseServer);
-        automatic=new CheckBox {Text="Автоматически включать при запуске CS:S с -insecure",Checked=cfg.Auto,Bounds=new Rectangle(22,208,558,27)};
+        automatic=new CheckBox {Text="Включать при запуске игры",Checked=cfg.Auto,Bounds=new Rectangle(22,208,558,27)};
         Controls.Add(automatic);
         automatic.CheckedChanged+=(_,_)=> {
             cfg.Auto=automatic.Checked;
             if(cfg.Auto) { wanted=true; disabled=false; }
             Save(); nextScan=0;
         };
-        enable=ActionButton("Enable",22,249,168,45,Toggle);
+        enable=ActionButton("Включить",22,249,168,45,Toggle);
         enable.Font=new Font(Font.FontFamily,13);
         record=ActionButton("F1   Запись",199,249,119,45,ToggleRecording);
         ActionButton("Повтор…",327,249,114,45,OpenRun);
-        ActionButton("Ins   Меню",450,249,132,45,Options);
-        activity=Caption("F1 / F2   запись     ·     F3   убрать маршрут     ·     Ins   настройки",22,315,565,34,Muted);
+        ActionButton("Настройки",450,249,132,45,Options);
+        activity=Caption("Insert   Настройки        F2   Остановить запись        F3   Скрыть маршрут",22,315,565,34,Muted);
         wanted=cfg.Auto;
         Set(Stage.Missing,"Игра не обнаружена","Запустите CS:S x64 с -insecure в оконном режиме.");
         monitor.Tick+=(_,_)=>UpdateSession();
@@ -93,7 +96,7 @@ internal sealed class MainForm : Form {
         stage=value;
         state.Text=title; detail.Text=message;
         state.ForeColor=value==Stage.Ready ? cfg.Synced : value is Stage.Error or Stage.Incompatible ? cfg.Lost : Accent;
-        enable.Text=wanted?"Disable":"Enable";
+        enable.Text=wanted?"Выключить":"Включить";
         enable.Enabled=playback==null;
         server.Enabled=playback==null;
         record.Enabled=value==Stage.Ready;
@@ -118,7 +121,7 @@ internal sealed class MainForm : Form {
         if(!wanted) {
             automatic.Checked=false;
             EndFeed();
-            Set(Stage.Disabled,"Анализатор отключён","Нажмите Enable для включения.");
+            Set(Stage.Disabled,"Анализатор выключен","");
         }
         nextScan=0;
     }
@@ -146,7 +149,7 @@ internal sealed class MainForm : Form {
         game.Refresh();
         if(blocked!=null) { Set(Stage.Incompatible,"Несовместимая версия",blocked); return; }
         if(!wanted) {
-            Set(disabled?Stage.Disabled:Stage.Detected,disabled?"Анализатор отключён":"Игра обнаружена","CS:S x64   ·   -insecure   ·   PID "+game.Id);
+            Set(disabled?Stage.Disabled:Stage.Detected,disabled?"Анализатор выключен":"Игра запущена","Нажмите «Включить», чтобы начать тренировку.");
             return;
         }
         if(detected==null) {
@@ -158,7 +161,7 @@ internal sealed class MainForm : Form {
         if(session==null) {
             session=new Session(detected);
             Local.Log("SRCDS • "+detected.Endpoint);
-            Set(Stage.Loaded,"Модуль анализа загружен","StrafeAnalyzer.Core x64   ·   проверка канала SourceMod");
+            Set(Stage.Loaded,"Подключение…","");
         }
     }
     bool Edge(Keys key) {
@@ -187,15 +190,15 @@ internal sealed class MainForm : Form {
             if(!session.Fresh || view.Engine.Latest==null) {
                 if(stage==Stage.Ready) { StopRecording(); view.Reset(); }
                 HideHud();
-                if(session.Timeout) Set(Stage.Error,"Нет свежих тиков","В консоли игры выполните connect "+session.Server.Endpoint+" и войдите в команду. Ожидание продолжается.");
-                else Set(Stage.Initializing,"Инициализация анализатора","Ожидание команд живого игрока на локальном сервере.");
+                if(session.Timeout) Set(Stage.Error,"Жду входа в игру","В консоли игры выполните connect "+session.Server.Endpoint+" и выберите команду.");
+                else Set(Stage.Initializing,"Подключение…","Войдите на сервер и выберите команду.");
                 return;
             }
-            if(stage!=Stage.Ready || reset) Set(Stage.Ready,"Анализатор готов",view.Map+"   ·   "+(1/view.Engine.Latest.Tick.Interval).ToString("0.#")+" Hz   ·   SourceMod");
+            if(stage!=Stage.Ready || reset) Set(Stage.Ready,"Анализатор включён",view.Map);
             if(!Game.Visible(game,out var area,hud.Editing?hud.Handle:IntPtr.Zero)) { HideHud(); return; }
             if(hud.Bounds!=area) hud.Bounds=area;
             if(!hud.Visible) hud.Show();
-            if(Edge(Keys.Insert)) {
+            if(!hud.InsertRegistered && Edge(Keys.Insert)) {
                 if(hud.Editing) CloseEditor(); else hud.Edit(true);
             }
             hud.Invalidate();

@@ -31,7 +31,7 @@ public sealed class Settings {
     [Browsable(false)] public string Server {get;set;}="";
     [Browsable(false)] public bool Auto {get;set;}
     [Category("1 · HUD"),DisplayName("Угол за тик")] public bool StrafeTrainer {get;set;}=true;
-    [Category("1 · HUD"),DisplayName("Sync Trainer")] public bool SyncTrainer {get;set;}=true;
+    [Category("1 · HUD"),DisplayName("Синхронизация")] public bool SyncTrainer {get;set;}=true;
     [Category("1 · HUD"),DisplayName("График скорости")] public bool VelocityGraph {get;set;}=true;
     [Category("1 · HUD"),DisplayName("Земля и прыжок")] public bool ScrollGraph {get;set;}=true;
     [Category("1 · HUD"),DisplayName("Клавиши")] public bool ShowKeys {get;set;}=true;
@@ -40,13 +40,14 @@ public sealed class Settings {
     [Category("1 · HUD"),DisplayName("Мёртвые зоны")] public bool DeadZones {get;set;}=true;
     [Category("1 · HUD"),DisplayName("Подсказки")] public bool CoachingStats {get;set;}=true;
     [Category("1 · HUD"),DisplayName("Оценка прыжка")] public bool JumpEstimate {get;set;}=true;
-    [Category("1 · HUD"),DisplayName("Лимит FPS")] public bool FpsCheck {get;set;}=true;
+    [Category("1 · HUD"),DisplayName("Низкая частота кадров")] public bool FpsCheck {get;set;}=true;
     [Category("1 · HUD"),DisplayName("Темп смен")] public bool Tempo {get;set;}
-    [Category("1 · HUD"),DisplayName("Углы и итог стрейфа")] public bool ShowAngles {get;set;}=true;
+    [Category("1 · HUD"),DisplayName("Угол стрейфа")] public bool ShowAngles {get;set;}=true;
+    [Category("1 · HUD"),DisplayName("Подробные данные")] public bool Details {get;set;}
     [Category("2 · Trainer"),DisplayName("Режим")] public Mode Mode {get;set;}
     [Category("2 · Trainer"),DisplayName("Вид графика")] public GraphStyle Style {get;set;}
     [Category("2 · Trainer"),DisplayName("Сглаживание")] public bool Smooth {get;set;}=true;
-    [Category("2 · Trainer"), Description("Подбирать масштаб графиков угла и скорости по видимой истории.")]
+    [Category("2 · Trainer"), DisplayName("Автомасштаб")]
     public bool AutoScale {get;set;}=true;
     [Category("2 · Trainer"),DisplayName("Инверсия")] public bool Invert {get;set;}
     [Category("2 · Trainer"),DisplayName("История тиков")] public int History {get;set;}=85;
