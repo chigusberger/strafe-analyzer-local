@@ -43,28 +43,35 @@
 #include <tchar.h>
 #include "../Interfaces/IBaseClientDLL.h"
 
+#ifdef _WIN64
+// Netvar offsets and the native entity ABI are not validated for this x64 build.
+// Return stable neutral storage instead of accidentally treating offset zero as valid.
 #define NETVAR(table, prop, func_name, type) \
-	type& func_name( ) { \
-      static uintptr_t offset = 0; \
-      if(!offset) \
-      { offset = netvar_manager::get_net_var(fnv::hash( table ), fnv::hash( prop ) ); } \
-	  \
-      return *reinterpret_cast< type* >( uintptr_t( this ) + offset ); \
-    }
+	type& func_name() { static type unavailable_value{}; return unavailable_value; }
 
 #define NETVAR_PTR(table, prop, func_name, type) \
-	type* func_name( ) { \
-      static uintptr_t offset = 0; \
-      if(!offset) \
-      { offset = netvar_manager::get_net_var(fnv::hash( table ), fnv::hash( prop ) ); } \
-	  \
-      return reinterpret_cast< type* >( uintptr_t( this ) + offset ); \
-    }
+	type* func_name() { return nullptr; }
 
 #define OFFSET(type, var, offset) \
-	type& var() { \
-		return *(type*)(uintptr_t(this) + offset); \
-	} \
+	type& var() { static type unavailable_value{}; return unavailable_value; }
+#else
+#define NETVAR(table, prop, func_name, type) \
+	type& func_name() { \
+		static uintptr_t offset = 0; \
+		if (!offset) offset = netvar_manager::get_net_var(fnv::hash(table), fnv::hash(prop)); \
+		return *reinterpret_cast<type*>(uintptr_t(this) + offset); \
+	}
+
+#define NETVAR_PTR(table, prop, func_name, type) \
+	type* func_name() { \
+		static uintptr_t offset = 0; \
+		if (!offset) offset = netvar_manager::get_net_var(fnv::hash(table), fnv::hash(prop)); \
+		return reinterpret_cast<type*>(uintptr_t(this) + offset); \
+	}
+
+#define OFFSET(type, var, offset) \
+	type& var() { return *reinterpret_cast<type*>(uintptr_t(this) + offset); }
+#endif
 
 namespace netvar_manager {
     uintptr_t get_net_var(uint32_t table, uint32_t prop);
