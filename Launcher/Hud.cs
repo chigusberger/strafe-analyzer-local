@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Linq;
 using System.Windows.Forms;
 using static System.Math;
@@ -27,10 +28,14 @@ internal sealed class Dashboard : IDisposable {
     static readonly Color Bg=Color.FromArgb(11,17,26), Grid=Color.FromArgb(42,57,76);
     static readonly Color Text=Color.FromArgb(219,232,248), Dim=Color.FromArgb(155,176,203);
     Graphics g;
+    Graphics canvas;
+    readonly Bitmap[] images=new Bitmap[4];
+    internal Action<Widget,Bitmap,Rectangle,int> Present;
+    Widget active;
     Size size;
     public Dashboard(Settings settings) { cfg=settings; Reset(); }
     public void Reset() { Engine=new Analyzer(2048,32,cfg.LossTolerance,cfg.Smooth); Paused=false; }
-    public void Dispose() { font.Dispose(); bold.Dispose(); }
+    public void Dispose() { font.Dispose(); bold.Dispose(); foreach(var image in images) image?.Dispose(); }
     void Box(Color c,int x,int y,int w,int h) {
         using var brush=new SolidBrush(c);
         g.FillRectangle(brush,x,y,w,h);
@@ -48,10 +53,32 @@ internal sealed class Dashboard : IDisposable {
     internal static Point Center(Size area,Size panel,double x,double y) =>
         Fit(area,panel,(int)Round(area.Width*x/100)-panel.Width/2,(int)Round(area.Height*y/100)-panel.Height/2);
     Point Place(Widget id,double x,double y,int w,int h) {
-        var panel=new Size(w,h);
+        active=id;
+        int i=(int)id;
+        double scale=Min(cfg.ScaleFor(id)/100.0,Min((double)size.Width/w,(double)size.Height/h));
+        var panel=new Size(Max(1,(int)Round(w*scale)),Max(1,(int)Round(h*scale)));
         var p=Center(size,panel,x,y);
-        Bounds[(int)id]=new Rectangle(p,panel);
-        return p;
+        Bounds[i]=new Rectangle(p,panel);
+        if(images[i]?.Size!=panel) {
+            images[i]?.Dispose();
+            images[i]=new Bitmap(panel.Width,panel.Height,PixelFormat.Format32bppPArgb);
+        }
+        g=Graphics.FromImage(images[i]);
+        g.Clear(Bg);
+        g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        g.ScaleTransform((float)panel.Width/w,(float)panel.Height/h);
+        return Point.Empty;
+    }
+    void Composite() {
+        g.Dispose(); g=null;
+        var image=images[(int)active];
+        var box=Bounds[(int)active];
+        int opacity=cfg.OpacityFor(active);
+        if(Present!=null && opacity<100) { Present(active,image,box,opacity); return; }
+        if(opacity==100) { canvas.DrawImageUnscaled(image,box.Location); return; }
+        using var attributes=new ImageAttributes();
+        attributes.SetColorMatrix(new ColorMatrix { Matrix33=opacity/100f });
+        canvas.DrawImage(image,box,0,0,image.Width,image.Height,GraphicsUnit.Pixel,attributes);
     }
     internal Widget? Hit(Point point) {
         for(int i=Bounds.Length-1;i>=0;i--) if(Bounds[i].Contains(point)) return (Widget)i;
@@ -75,19 +102,18 @@ internal sealed class Dashboard : IDisposable {
     public void Render(Graphics graphics,Size viewport,bool editing=false) {
         Array.Clear(Bounds,0,Bounds.Length);
         if(Engine.Latest==null || viewport.Width<400 || viewport.Height<300) return;
-        g=graphics; size=viewport;
-        g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        canvas=graphics; size=viewport;
         var last=Engine.Latest;
         var window=Engine.History.Last(512);
-        if(cfg.StrafeTrainer || cfg.ScrollGraph || cfg.VelocityGraph || cfg.DirectionGraph) Graphs();
-        if(cfg.SyncTrainer) SyncList();
-        if(cfg.Route) Route(last,window);
-        Info(last,window);
+        if(cfg.StrafeTrainer || cfg.ScrollGraph || cfg.VelocityGraph || cfg.DirectionGraph) { Graphs(); Composite(); }
+        if(cfg.SyncTrainer) { SyncList(); Composite(); }
+        if(cfg.Route) { Route(last,window); Composite(); }
+        Info(last,window); Composite();
         if(editing) {
             using var pen=new Pen(Color.FromArgb(86,193,201)) { DashStyle=DashStyle.Dash };
-            foreach(var r in Bounds) if(!r.IsEmpty) g.DrawRectangle(pen,r.X,r.Y,r.Width-1,r.Height-1);
+            foreach(var r in Bounds) if(!r.IsEmpty) graphics.DrawRectangle(pen,r.X,r.Y,r.Width-1,r.Height-1);
         }
-        g=null;
+        canvas=null;
     }
     void Graphs() {
         var ticks=Engine.History.Last(Min(cfg.History,(size.Width-50)/cfg.DataWidth));
@@ -100,14 +126,14 @@ internal sealed class Dashboard : IDisposable {
         Label($"{last.Speed:0.0} u/s",x,y,Text,true);
         y+=25;
         if(cfg.StrafeTrainer) {
-            var turn=last.Delta>0?"Влево":last.Delta<0?"Вправо":"Поворот";
+            var turn=last.Delta>0?"Left":last.Delta<0?"Right":"Turn";
             bool target=last.Speed>0 && last.Ideal>0;
             string ideal=target?$"{last.Ideal:0.00}°":"—";
             double diff=Round(Abs(last.Delta)-last.Ideal,2);
-            string correction=!target?"":diff==0?"в цель":$"{(diff<0?"добавь":"убавь")} {Abs(diff):0.00}°";
+            string correction=!target?"":diff==0?"On target":$"{(diff<0?"Add":"Reduce by")} {Abs(diff):0.00}°";
             Label($"{turn}  {Abs(last.Delta):0.00}°",x+127,y-25,Text,true);
             if(target) {
-                Label($"Цель  {ideal}",x,y,Dim);
+                Label($"Target  {ideal}",x,y,Dim);
                 Label(correction,x+127,y,cfg.Synced);
             }
             y+=22;
@@ -197,13 +223,13 @@ internal sealed class Dashboard : IDisposable {
         int h=40+list.Length*21;
         var p=Place(Widget.Sync,cfg.SyncX,cfg.SyncY,246,h);
         Box(Bg,p.X,p.Y,246,h);
-        Label("Синхронизация",p.X+12,p.Y+8,Text,true);
-        if(list.Length>0) Label($"{list.Count(s=>s.Grade==Timing.Perfect)} из {list.Length}",p.X+176,p.Y+8,cfg.Synced,true);
+        Label("Sync Trainer",p.X+12,p.Y+8,Text,true);
+        if(list.Length>0) Label($"{list.Count(s=>s.Grade==Timing.Perfect)} of {list.Length}",p.X+176,p.Y+8,cfg.Synced,true);
         int y=p.Y+34;
         foreach(var s in list) {
             int n=s.Latency.Value;
             int error=SyncTiming.Error(n);
-            string detail=error==0?"Perfect":$"{(error<0?"Рано":"Поздно")}  {Abs(error)}";
+            string detail=error==0?"Perfect":$"{(error<0?"Early":"Late")}  {Abs(error)}";
             Label($"{(s.Strafe==Direction.Left?"←":"→")}   {s.Strafes}",p.X+12,y,Side(s.Strafe));
             Label($"{n:+0;-0;0}",p.X+88,y,Dim);
             Label(detail,p.X+143,y,error==0?cfg.Synced:Text);
@@ -222,44 +248,44 @@ internal sealed class Dashboard : IDisposable {
         Box(Bg,p.X,p.Y,282,height);
         int x=p.X+12,y=p.Y+8;
         if(Recording||Replay||Paused) {
-            Label(Recording?"●  Запись":Paused?"Пауза":"Повтор",x,y,Recording?cfg.Lost:Dim); y+=21;
+            Label(Recording?"●  Recording":Paused?"Paused":"Replay",x,y,Recording?cfg.Lost:Dim); y+=21;
         }
-        Label($"Прыжки   {s.Jumps}",x,y,Text,true);
-        Label($"Стрейфы   {s.Strafes}",x+132,y,Text,true);
+        Label($"Jumps   {s.Jumps}",x,y,Text,true);
+        Label($"Strafes   {s.Strafes}",x+132,y,Text,true);
         y+=25;
         if(cfg.ShowKeys) {
             int u=x;
-            foreach(var pair in new[]{(Buttons.Forward,"W"),(Buttons.Left,"A"),(Buttons.Back,"S"),(Buttons.Right,"D"),(Buttons.Jump,"Пробел"),(Buttons.Duck,"Ctrl")}) {
+            foreach(var pair in new[]{(Buttons.Forward,"W"),(Buttons.Left,"A"),(Buttons.Back,"S"),(Buttons.Right,"D"),(Buttons.Jump,"Space"),(Buttons.Duck,"Ctrl")}) {
                 Label(pair.Item2,u,y,(t.Keys&pair.Item1)!=0?cfg.Synced:Dim); u+=pair.Item2.Length*9+13;
             }
             if(s.Mouse!=Direction.None) Label(s.Mouse==Direction.Left?"←":"→",u,y,Side(s.Mouse));
             y+=25;
         }
         if(turn.HasValue) {
-            Label($"{(turn.Value.side==Direction.Left?"Влево":"Вправо")}  {turn.Value.angle:0.0}°     цель  {turn.Value.ideal:0.0}°",x,y,Text);
+            Label($"{(turn.Value.side==Direction.Left?"Left":"Right")}  {turn.Value.angle:0.0}°     target  {turn.Value.ideal:0.0}°",x,y,Text);
             y+=23;
         }
         if(cfg.CoachingStats && extra) {
             double? ratio=Coaching.Sensitivity(window);
             var rise=window.LastOrDefault(a=>a.RiseTicks.HasValue);
             double? range=Coaching.Range(window,cfg.TargetStrafes);
-            Label("Чувствительность   "+(ratio.HasValue?$"× {ratio:0.00}":"—"),x,y,Text);
-            Label($"Угол для {cfg.TargetStrafes} стрейфов   "+(range.HasValue?$"{range:0.0}°":"—"),x,y+20,Text);
-            Label("До 80% цели   "+(rise==null?"—":$"{rise.RiseTicks} т."),x,y+40,Text);
+            Label("Sensitivity   "+(ratio.HasValue?$"× {ratio:0.00}":"—"),x,y,Text);
+            Label($"Angle for {cfg.TargetStrafes} strafes   "+(range.HasValue?$"{range:0.0}°":"—"),x,y+20,Text);
+            Label("Time to 80%   "+(rise==null?"—":$"{rise.RiseTicks} ticks"),x,y+40,Text);
             y+=60;
         }
-        if(low) { Label($"Низкий лимит кадров · {t.FpsMax} FPS",x,y,cfg.Lost); y+=20; }
+        if(low) { Label($"Low frame cap · {t.FpsMax} FPS",x,y,cfg.Lost); y+=20; }
         if(cfg.Tempo) {
             double? tempo=Coaching.Tempo(Engine.Switches.Last(cfg.SwitchHistory));
-            Label("Смен в секунду   "+(tempo.HasValue?$"{tempo:0.00}":"—"),x,y,Text); y+=20;
+            Label("Switches per second   "+(tempo.HasValue?$"{tempo:0.00}":"—"),x,y,Text); y+=20;
         }
         if(extra) {
-            Label($"Курс {t.Yaw:0}°   Наклон {t.Pitch:0}°   Крен {t.Roll:0}°",x,y,Dim); y+=20;
+            Label($"Yaw {t.Yaw:0}°   Pitch {t.Pitch:0}°   Roll {t.Roll:0}°",x,y,Dim); y+=20;
         }
         if(cfg.JumpEstimate && extra) {
             var launch=window.LastOrDefault(a=>a.Takeoff);
             double? d=launch==null?null:Coaching.FlightDistance(s,launch.Tick.Z);
-            Label("До приземления   "+(d.HasValue?$"≈ {d:0} ед.":"—"),x,y,Dim); y+=20;
+            Label("Distance to landing   "+(d.HasValue?$"≈ {d:0} units":"—"),x,y,Dim); y+=20;
         }
         if(!compass) return;
         int cx=x+58,cy=y+54;
@@ -281,17 +307,17 @@ internal sealed class Dashboard : IDisposable {
         }
         if(s.Speed>0) Vector(velocity-t.Yaw,cfg.Synced,44);
         if(cfg.MovementVectors) {
-            Label("Взгляд",x+125,y+12,cfg.Ideal);
-            Label("Клавиши",x+125,y+52,cfg.Missed);
+            Label("View",x+125,y+12,cfg.Ideal);
+            Label("Keys",x+125,y+52,cfg.Missed);
         }
-        Label("Движение",x+125,y+32,cfg.Synced);
-        if(cfg.DeadZones) Label("Мёртвая зона",x+125,y+72,cfg.Lost);
+        Label("Movement",x+125,y+32,cfg.Synced);
+        if(cfg.DeadZones) Label("Dead zone",x+125,y+72,cfg.Lost);
     }
     void Route(Sample s,Sample[] history) {
         var p=Place(Widget.Route,cfg.RouteX,cfg.RouteY,212,208);
         Box(Bg,p.X,p.Y,212,208);
         bool reference=Reference.Length>1 && ReferenceMap==Map && !Replay;
-        Label(reference?"Эталон":"Маршрут",p.X+12,p.Y+8,Text,true);
+        Label(reference?"Reference":"Route",p.X+12,p.Y+8,Text,true);
         int x=p.X+106,y=p.Y+113;
         double scale=85.0/cfg.DrawDistance;
         var source=reference ? Reference : history;

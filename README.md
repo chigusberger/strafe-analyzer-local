@@ -1,5 +1,9 @@
 # Strafe Analyzer Local • CS:S x64
 
+[Download the latest release](https://github.com/chigusberger/strafe-analyzer-local/releases/latest) · [English setup guide](docs/START-EN.txt)
+
+Open **Insert → Appearance** to change the scale and opacity of Graph, Sync, Route, Stats and the live settings menu. Changes are saved per panel.
+
 Рабочая ветка develop. Прототип для тренировок на собственном Windows-сервере на том же ПК. Сначала прочитайте [инструкцию запуска](docs/START-RU.txt) и [матрицу функций и ограничений](docs/features.md). Для проверки вне игры можно сразу открыть локальный повтор shavit v12 или .sal. Статус готовности в игре появляется только после приёма новых команд игрока.
 
 [Исходный проект Daniel Currey](https://github.com/spicy/strafe-analyzer), MIT. Старые strafe analyzer.sln и каталог C++ сохранены для сопоставления с оригиналом. Они не входят в новую сборку. В этой версии нет внедрения DLL, клиентских хуков, загрузчика сетевых компонентов или удалённой авторизации. Не подключайтесь к защищённым сессиям.

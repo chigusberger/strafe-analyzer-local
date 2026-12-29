@@ -37,10 +37,10 @@ foreach($file in @('StrafeAnalyzerLocal.exe','StrafeAnalyzer.Core.dll','StrafeAn
     if($file -notlike '*.config'){Assert-Amd64 "$base/$file"}
     Copy-Item -LiteralPath "$base/$file" $stage
 }
-Copy-Item -LiteralPath 'LICENSE','docs/START-RU.txt','docs/features.md' -Destination $stage
+Copy-Item -LiteralPath 'LICENSE','docs/START-EN.txt' -Destination $stage
 # Explicit allow-list only. The standalone SourcePawn plugin ships with its source.
 Copy-Item -LiteralPath 'Server/strafe_local.sp' -Destination "$stage/Server"
-if ((Get-ChildItem -LiteralPath $stage -Recurse -File).Count -ne 8) {throw 'Unexpected file set'}
+if ((Get-ChildItem -LiteralPath $stage -Recurse -File).Count -ne 7) {throw 'Unexpected file set'}
 $zip='artifacts/StrafeAnalyzerLocal-Windows-x64.zip'
 Compress-Archive -Path "$stage/*" -DestinationPath $zip -Force
 Get-FileHash $zip | Format-List

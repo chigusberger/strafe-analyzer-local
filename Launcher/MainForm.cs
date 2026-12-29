@@ -49,26 +49,26 @@ internal sealed class MainForm : Form {
         Caption("Strafe Analyzer",20,15,350,34,Paper,17);
         state=Caption("",22,64,562,30,Accent,14);
         detail=Caption("",22,97,560,49,Paper);
-        Caption("Сервер",22,151,300,23,Muted);
-        folder=Caption("Поиск сервера…",22,176,301,24,Paper);
-        copy=ActionButton("Копировать",326,155,128,42,CopyAddress);
+        Caption("Server",22,151,300,23,Muted);
+        folder=Caption("Looking for server…",22,176,301,24,Paper);
+        copy=ActionButton("Copy",326,155,128,42,CopyAddress);
         copy.Enabled=false;
-        server=ActionButton("Папка…",462,155,120,42,ChooseServer);
-        automatic=new CheckBox {Text="Включать при запуске игры",Checked=cfg.Auto,Bounds=new Rectangle(22,208,558,27)};
+        server=ActionButton("Folder…",462,155,120,42,ChooseServer);
+        automatic=new CheckBox {Text="Enable when the game starts",Checked=cfg.Auto,Bounds=new Rectangle(22,208,558,27)};
         Controls.Add(automatic);
         automatic.CheckedChanged+=(_,_)=> {
             cfg.Auto=automatic.Checked;
             if(cfg.Auto) { wanted=true; disabled=false; }
             Save(); nextScan=0;
         };
-        enable=ActionButton("Включить",22,249,168,45,Toggle);
+        enable=ActionButton("Enable",22,249,168,45,Toggle);
         enable.Font=new Font(Font.FontFamily,13);
-        record=ActionButton("F1   Запись",199,249,119,45,ToggleRecording);
-        ActionButton("Повтор…",327,249,114,45,OpenRun);
-        ActionButton("Настройки",450,249,132,45,Options);
-        activity=Caption("Insert   Настройки        F2   Остановить запись        F3   Скрыть маршрут",22,315,565,34,Muted);
+        record=ActionButton("F1   Record",199,249,119,45,ToggleRecording);
+        ActionButton("Replay…",327,249,114,45,OpenRun);
+        ActionButton("Settings",450,249,132,45,Options);
+        activity=Caption("Insert   Settings        F2   Stop recording        F3   Hide route",22,315,565,34,Muted);
         wanted=cfg.Auto;
-        Set(Stage.Missing,"Игра не обнаружена","Запустите CS:S x64 с -insecure в оконном режиме.");
+        Set(Stage.Missing,"Game not found","Start CS:S x64 in windowed mode with -insecure.");
         monitor.Tick+=(_,_)=>UpdateSession();
         Shown+=(_,_)=>monitor.Start();
         FormClosing+=(_,_)=> {
@@ -90,13 +90,13 @@ internal sealed class MainForm : Form {
     }
     void Save() {
         try { cfg.Save(Local.Config); }
-        catch(Exception ex) { Local.Log(ex.Message); activity.Text="Ошибка сохранения • "+ex.Message; }
+        catch(Exception ex) { Local.Log(ex.Message); activity.Text="Save failed • "+ex.Message; }
     }
     void Set(Stage value,string title,string message) {
         stage=value;
         state.Text=title; detail.Text=message;
         state.ForeColor=value==Stage.Ready ? cfg.Synced : value is Stage.Error or Stage.Incompatible ? cfg.Lost : Accent;
-        enable.Text=wanted?"Выключить":"Включить";
+        enable.Text=wanted?"Disable":"Enable";
         enable.Enabled=playback==null;
         server.Enabled=playback==null;
         record.Enabled=value==Stage.Ready;
@@ -108,10 +108,10 @@ internal sealed class MainForm : Form {
         var current=LocalServer.Find(cfg.Server,out _);
         if(detected==null || !detected.SameAs(current)) { nextScan=0; return; }
         Clipboard.SetText("connect "+current.Endpoint);
-        activity.Text="Скопировано   ·   connect "+current.Endpoint;
+        activity.Text="Copied   ·   connect "+current.Endpoint;
     }
     void ChooseServer() {
-        using var picker=new FolderBrowserDialog {Description="Выберите каталог, содержащий cstrike",SelectedPath=cfg.Server,ShowNewFolderButton=false};
+        using var picker=new FolderBrowserDialog {Description="Select the folder containing cstrike",SelectedPath=cfg.Server,ShowNewFolderButton=false};
         if(picker.ShowDialog(this)!=DialogResult.OK) return;
         cfg.Server=picker.SelectedPath;
         Save(); nextScan=0;
@@ -121,7 +121,7 @@ internal sealed class MainForm : Form {
         if(!wanted) {
             automatic.Checked=false;
             EndFeed();
-            Set(Stage.Disabled,"Анализатор выключен","");
+            Set(Stage.Disabled,"Analyzer disabled","");
         }
         nextScan=0;
     }
@@ -135,33 +135,33 @@ internal sealed class MainForm : Form {
         detected=LocalServer.Find(cfg.Server,out bool ambiguous,out bool running);
         if(session!=null && !session.Server.SameAs(detected)) EndFeed();
         copy.Enabled=detected!=null;
-        folder.Text=detected?.Endpoint ?? (ambiguous?"Несколько серверов — выберите папку":
-            running?"SRCDS найден, нет адреса от плагина":"Сервер SRCDS не запущен");
+        folder.Text=detected?.Endpoint ?? (ambiguous?"Multiple servers. Choose a folder.":
+            running?"Waiting for the server plugin":"Server not running");
         if(game!=null && game.HasExited) { Disconnect(); wanted=cfg.Auto; }
         if(game==null) {
             game=Game.Find();
-            if(game==null) { Set(Stage.Missing,"Игра не обнаружена",wanted?"Ожидание запуска CS:S x64 с -insecure.":"Запустите CS:S x64 с -insecure в оконном режиме."); return; }
+            if(game==null) { Set(Stage.Missing,"Game not found",wanted?"Waiting for CS:S x64 with -insecure.":"Start CS:S x64 in windowed mode with -insecure."); return; }
             try {
                 string root=Game.Verify(game);
-                if(!Game.Compatible(root)) blocked="Версия client.dll не прошла проверку совместимости.";
+                if(!Game.Compatible(root)) blocked="This client.dll build is not supported.";
             } catch { game.Dispose(); game=null; throw; }
         }
         game.Refresh();
-        if(blocked!=null) { Set(Stage.Incompatible,"Несовместимая версия",blocked); return; }
+        if(blocked!=null) { Set(Stage.Incompatible,"Unsupported version",blocked); return; }
         if(!wanted) {
-            Set(disabled?Stage.Disabled:Stage.Detected,disabled?"Анализатор выключен":"Игра запущена","Нажмите «Включить», чтобы начать тренировку.");
+            Set(disabled?Stage.Disabled:Stage.Detected,disabled?"Analyzer disabled":"Game detected","Click Enable to start training.");
             return;
         }
         if(detected==null) {
-            Set(Stage.Initializing,"Поиск локального сервера",ambiguous?"Выберите папку нужного сервера.":
-                running?"Проверьте -insecure и sv_lan 1 на сервере. В его консоли выполните sm plugins info strafe_local.":
-                "Запустите srcds.exe или srcds_win64.exe с -insecure и +sv_lan 1. Для старых плагинов BHOP используйте srcds.exe.");
+            Set(Stage.Initializing,"Looking for a local server",ambiguous?"Select the server folder.":
+                running?"Check -insecure and sv_lan 1. Run sm plugins info strafe_local on the server.":
+                "Start srcds.exe or srcds_win64.exe with -insecure and +sv_lan 1. Use srcds.exe for older BHOP plugins.");
             return;
         }
         if(session==null) {
             session=new Session(detected);
             Local.Log("SRCDS • "+detected.Endpoint);
-            Set(Stage.Loaded,"Подключение…","");
+            Set(Stage.Loaded,"Connecting…","");
         }
     }
     bool Edge(Keys key) {
@@ -190,11 +190,11 @@ internal sealed class MainForm : Form {
             if(!session.Fresh || view.Engine.Latest==null) {
                 if(stage==Stage.Ready) { StopRecording(); view.Reset(); }
                 HideHud();
-                if(session.Timeout) Set(Stage.Error,"Жду входа в игру","В консоли игры выполните connect "+session.Server.Endpoint+" и выберите команду.");
-                else Set(Stage.Initializing,"Подключение…","Войдите на сервер и выберите команду.");
+                if(session.Timeout) Set(Stage.Error,"Waiting for a player","Open the game console, enter connect "+session.Server.Endpoint+" and join a team.");
+                else Set(Stage.Initializing,"Connecting…","Connect to the server and join a team.");
                 return;
             }
-            if(stage!=Stage.Ready || reset) Set(Stage.Ready,"Анализатор включён",view.Map);
+            if(stage!=Stage.Ready || reset) Set(Stage.Ready,"Analyzer enabled",view.Map);
             if(!Game.Visible(game,out var area,hud.Editing?hud.Handle:IntPtr.Zero)) { HideHud(); return; }
             if(hud.Bounds!=area) hud.Bounds=area;
             if(!hud.Visible) hud.Show();
@@ -205,13 +205,13 @@ internal sealed class MainForm : Form {
             if(hud.Editing) return;
             if(Edge(Keys.F1) && writer==null) ToggleRecording();
             if(Edge(Keys.F2)) StopRecording();
-            if(Edge(Keys.F3) && writer==null) { view.Reference=Array.Empty<Sample>(); activity.Text="Маршрут скрыт. Файл сохранён."; }
+            if(Edge(Keys.F3) && writer==null) { view.Reference=Array.Empty<Sample>(); activity.Text="Route hidden. Recording saved."; }
             if(Edge(Keys.Pause) && writer==null) {
                 if(view.Paused) view.Reset(); else view.Paused=true;
             }
         } catch(Exception ex) {
             Disconnect();
-            Set(Stage.Error,"Ошибка инициализации",ex.Message);
+            Set(Stage.Error,"Initialization failed",ex.Message);
             nextScan=clock.ElapsedMilliseconds+2000;
         }
     }
@@ -222,16 +222,16 @@ internal sealed class MainForm : Form {
         recorded=Path.Combine(Local.Runs,DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".sal");
         writer=new Recording(recorded,view.Map);
         view.Recording=true;
-        record.Text="F2   Стоп"; activity.Text="REC    "+Path.GetFileName(recorded);
+        record.Text="F2   Stop"; activity.Text="REC    "+Path.GetFileName(recorded);
         Local.Log(activity.Text);
     }
     void StopRecording() {
         if(writer==null) return;
-        var file=writer; writer=null; view.Recording=false; record.Text="F1   Запись";
+        var file=writer; writer=null; view.Recording=false; record.Text="F1   Record";
         try {
             file.Dispose();
             view.Reference=ReadRun(recorded,out view.ReferenceMap);
-            activity.Text="Сохранено   "+Path.GetFileName(recorded)+"    ·    "+view.Reference.Length+" тиков";
+            activity.Text="Saved   "+Path.GetFileName(recorded)+"    ·    "+view.Reference.Length+" ticks";
         } catch(Exception ex) { activity.Text=ex.Message; }
         Local.Log(activity.Text);
     }
@@ -243,12 +243,12 @@ internal sealed class MainForm : Form {
         var analyzer=new Analyzer(2048,32,cfg.LossTolerance,cfg.Smooth);
         var samples=new List<Sample>();
         foreach(var t in source) {
-            if(samples.Count>=1000000) throw new InvalidDataException("Просмотр ограничен миллионом тиков.");
+            if(samples.Count>=1000000) throw new InvalidDataException("Replay limit exceeded (one million ticks).");
             var s=analyzer.Add(t);
-            if(s==null) throw new InvalidDataException("Нарушена последовательность тиков.");
+            if(s==null) throw new InvalidDataException("Invalid tick sequence.");
             samples.Add(s);
         }
-        if(samples.Count==0) throw new InvalidDataException("Нет тиков.");
+        if(samples.Count==0) throw new InvalidDataException("No ticks found.");
         map=name; return samples.ToArray();
     }
     void OpenRun() {
@@ -261,11 +261,11 @@ internal sealed class MainForm : Form {
         view.Reference=samples; view.ReferenceMap=view.Map=map;
         view.Replay=true; view.Estimated=dialog.FileName.EndsWith(".replay",StringComparison.OrdinalIgnoreCase);
         playback=new Playback(view,samples,Save) {Text=Path.GetFileName(dialog.FileName)+"   ·   "+map};
-        copy.Enabled=false; folder.Text="Просмотр повтора";
+        copy.Enabled=false; folder.Text="Replay mode";
         playback.FormClosed+=(_,_)=> {
             playback=null; view.Replay=view.Estimated=false; view.Reset(); nextScan=0;
         };
-        Set(Stage.Replay,"Локальный повтор",view.Estimated?"shavit v12 • скорость по координатам, физика из настроек":"Закройте окно повтора для возврата к игре.");
+        Set(Stage.Replay,"Local replay",view.Estimated?"shavit v12 • Estimated speed and configured physics":"Close the replay to return to the game.");
         playback.Show();
     }
     void HideHud() {
@@ -303,14 +303,14 @@ internal sealed class Playback : Form {
         ClientSize=new Size(1120,730); MinimumSize=new Size(760,560);
         StartPosition=FormStartPosition.CenterScreen; DoubleBuffered=true; BackColor=Color.FromArgb(26,35,47);
         slider=new TrackBar {Dock=DockStyle.Bottom,Minimum=0,Maximum=data.Length-1,TickStyle=TickStyle.None};
-        var play=new Button {Dock=DockStyle.Bottom,Height=34,Text="▶   Воспроизвести",ForeColor=Color.White,FlatStyle=FlatStyle.Flat};
+        var play=new Button {Dock=DockStyle.Bottom,Height=34,Text="▶   Play",ForeColor=Color.White,FlatStyle=FlatStyle.Flat};
         Controls.Add(slider); Controls.Add(play);
         editor=new LayoutEditor(this,view,()=>Viewport,save,ToggleEditor);
-        void Stop() { timer.Stop(); clock.Reset(); play.Text="▶   Воспроизвести"; }
+        void Stop() { timer.Stop(); clock.Reset(); play.Text="▶   Play"; }
         play.Click+=(_,_)=> {
             if(timer.Enabled) { Stop(); return; }
             if(slider.Value==slider.Maximum) slider.Value=0;
-            start=slider.Value; clock.Restart(); timer.Start(); play.Text="Ⅱ   Пауза";
+            start=slider.Value; clock.Restart(); timer.Start(); play.Text="Ⅱ   Pause";
         };
         timer.Tick+=(_,_)=> {
             slider.Value=Math.Min(slider.Maximum,start+(int)(clock.Elapsed.TotalSeconds/samples[start].Tick.Interval));

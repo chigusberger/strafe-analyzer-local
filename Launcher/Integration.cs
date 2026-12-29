@@ -69,7 +69,7 @@ internal static class Game {
         var matches=Process.GetProcessesByName("cstrike_win64");
         if(matches.Length==1) return matches[0];
         foreach(var p in matches) p.Dispose();
-        if(matches.Length>1) throw new InvalidOperationException("Оставьте один экземпляр CS:S.");
+        if(matches.Length>1) throw new InvalidOperationException("Keep only one CS:S instance open.");
         return null;
     }
     internal static string Verify(Process p) {
@@ -77,13 +77,13 @@ internal static class Game {
         using var rows=query.Get();
         foreach(ManagementObject row in rows) {
             using(row) {
-                if(!Insecure(row["CommandLine"] as string)) throw new InvalidOperationException("Требуется запуск CS:S с -insecure без -secure.");
+                if(!Insecure(row["CommandLine"] as string)) throw new InvalidOperationException("Start CS:S with -insecure and without -secure.");
                 string file=row["ExecutablePath"] as string;
                 if(file!=null && !p.HasExited && Path.GetFileName(file).Equals("cstrike_win64.exe",StringComparison.OrdinalIgnoreCase))
                     return Path.GetDirectoryName(file);
             }
         }
-        throw new InvalidOperationException("Не удалось проверить запуск игры.");
+        throw new InvalidOperationException("Could not verify the game launch options.");
     }
 }
 
@@ -166,10 +166,10 @@ internal sealed class Session : IDisposable {
         Server=server;
         string root=server.Root;
         if(string.IsNullOrWhiteSpace(root) || !Path.IsPathRooted(root) || root.StartsWith(@"\\") ||
-            new DriveInfo(Path.GetPathRoot(root)).DriveType!=DriveType.Fixed) throw new IOException("Выберите локальный диск сервера.");
+            new DriveInfo(Path.GetPathRoot(root)).DriveType!=DriveType.Fixed) throw new IOException("Choose a local server drive.");
         string sm=Path.Combine(root,"cstrike","addons","sourcemod");
         if(!File.Exists(Path.Combine(sm,"plugins","strafe_local.smx")) || !Directory.Exists(Path.Combine(sm,"data")))
-            throw new FileNotFoundException("Установите strafe_local.smx в cstrike\\addons\\sourcemod\\plugins на своём сервере.");
+            throw new FileNotFoundException("Install strafe_local.smx in cstrike\\addons\\sourcemod\\plugins on your server.");
         request=Path.Combine(sm,"data","strafe_local.request");
         data=Path.Combine(sm,"data","strafe_local.bin");
         lease=new Random(Guid.NewGuid().GetHashCode()).Next(1,int.MaxValue);

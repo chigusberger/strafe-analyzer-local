@@ -1,0 +1,39 @@
+Strafe Analyzer Local 1.2.0  |  Windows x64
+
+Extract the entire ZIP. Keep the executable, configuration file and Core DLL together.
+Requires .NET Framework 4.7.2 or newer. No account or remote backend is required.
+
+Offline replay
+Open StrafeAnalyzerLocal.exe and choose Replay. Select a .sal recording or a
+shavit v12 .replay file. Shavit speed and physics are estimates.
+
+Local training
+Use only your own dedicated CS:S training server on this PC. Do not join
+protected or public sessions with this setup.
+1. Install Metamod:Source, SourceMod 1.12 and SDKTools for the server architecture.
+   With the server stopped, merge Server/cstrike into its cstrike directory.
+   Leave the Steam client folder untouched. Plugin 1.1 remains compatible.
+2. Start the server from its root directory. Example for the 32-bit server
+   srcds.exe -console -game cstrike -insecure -nomaster +sv_lan 1 +map de_dust2
+   Use srcds_win64.exe only with compatible plugins. The server chooses
+   its address and may be reachable on LAN or VPN interfaces.
+3. Start the 64-bit Steam game with -insecure -windowed -noborder.
+   Open the analyzer. Copy the detected connect command with Copy, paste it
+   into the game console, join a team and click Enable. Folder lets you pick
+   the server root if multiple servers run. The client build is checked.
+4. Insert opens Settings. Drag panels or the settings title to reposition.
+   Appearance adjusts Scale and Opacity independently for each panel.
+   100% opacity is solid. HUD scale is 50–200%, opacity is 10–100%.
+   Menu scale is 85–130%, opacity is 50–100% in live mode.
+   Sizes are capped to fit the window. The editor previews opacity against
+   a neutral background. Close with Done or Insert to see live opacity.
+   Position reset leaves scale and opacity unchanged. Settings save automatically.
+5. F1 starts recording, F2 stops, F3 hides the reference path. Pause freezes
+   the display outside recording. Sync Trainer counts a one-tick key lead
+   as Perfect. At zero offset the key was one tick late.
+6. Disable stops the feed. Settings, logs and recordings are stored under
+   %LOCALAPPDATA%\StrafeAnalyzerLocal. Back up this folder before downgrading.
+
+The external HUD needs windowed or borderless mode. No injection or input
+automation. The route is a top-down preview. Landing estimates ignore geometry.
+Use the included plugin source for inspection. See LICENSE for licensing.

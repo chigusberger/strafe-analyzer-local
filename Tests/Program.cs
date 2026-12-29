@@ -228,6 +228,19 @@ static class Program {
         Check(dash.Bounds[(int)Widget.Sync].IsEmpty,"hidden panel hit area removed");
         cfg.ResetLayout();
         Check(!cfg.SyncTrainer && cfg.Centered && cfg.GraphY==80 && cfg.MenuX==50,"reset positions only");
+        cfg.RouteScale=75; cfg.StatsScale=150; cfg.GraphOpacity=40; cfg.MenuOpacity=1;
+        cfg.Save(path);
+        var saved=Settings.Load(path);
+        Check(saved.MenuOpacity==50 && saved.GraphOpacity==40 && saved.RouteScale==75 && saved.StatsScale==150,"appearance roundtrip");
+        g.Clear(Color.White); Draw();
+        var route=dash.Bounds[(int)Widget.Route];
+        var graph=dash.Bounds[(int)Widget.Graph];
+        Check(route.Width==159 && dash.Bounds[(int)Widget.Info].Width==423 && graph.Width==449,"independent panel sizing");
+        var pixel=b.GetPixel(graph.Left+4,graph.Top+4);
+        Check(pixel.R>140 && pixel.R<180,"translucent replay graph");
+        File.WriteAllText(path,"<Settings><GraphX>33</GraphX></Settings>");
+        var legacy=Settings.Load(path);
+        Check(legacy.GraphX==33 && legacy.GraphScale==100 && legacy.MenuOpacity==100,"legacy profile defaults");
         Console.WriteLine("PASS HUD hit testing, drag, edges, saved layout and reset");
     }
     static void Visuals(string screenshots) {
@@ -249,8 +262,16 @@ static class Program {
             var editor=replay.Controls.OfType<LayoutEditor>().Single();
             var buttons=editor.Controls.OfType<Forms.Button>().ToArray();
             var page=editor.Controls.OfType<Forms.Panel>().Single();
-            foreach(var tab in new[]{"Графики","Позиции","Маршрут","Цвета","Панели"}) {
+            foreach(var tab in new[]{"Graphs","Position","Route","Colors","Appearance","Panels"}) {
                 buttons.Single(b=>b.Text==tab).PerformClick();
+                if(tab=="Appearance") {
+                    var fields=page.Controls.OfType<Forms.NumericUpDown>().ToArray();
+                    Check(fields.Length==10,"scale and opacity for five panels");
+                    fields.Single(n=>n.AccessibleName=="Graph scale (%)").Value=125;
+                    fields.Single(n=>n.AccessibleName=="Sync opacity (%)").Value=50;
+                    Check(cfg.GraphScale==125 && cfg.SyncOpacity==50 && cfg.RouteOpacity==100,"independent styles");
+                    cfg.GraphScale=cfg.SyncOpacity=100;
+                }
                 Check(editor.Visible && page.Controls.Count>0 && replay.ClientRectangle.Contains(editor.Bounds),"settings tab "+tab);
             }
             var details=(Forms.CheckBox)page.Controls["Details"];

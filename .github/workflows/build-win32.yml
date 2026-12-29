@@ -2,6 +2,7 @@ name: Strafe Analyzer Local (Windows x64)
 on:
   push:
     branches: [develop]
+    tags: ['v*.*.*']
     paths-ignore:
       - 'docs/**'
       - 'README.md'
@@ -33,3 +34,28 @@ jobs:
           path: artifacts/StrafeAnalyzerLocal-Windows-x64.zip
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: StrafeAnalyzerLocal-Windows-x64
+      - name: Verify the tested package and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          zip=StrafeAnalyzerLocal-Windows-x64.zip
+          unzip -t "$zip"
+          sha256sum "$zip" > "$zip.sha256"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Strafe Analyzer Local $GITHUB_REF_NAME" \
+            --notes "Windows x64 for local CS:S training. Extract the entire ZIP and read START-EN.txt. Use Insert → Appearance to adjust each panel. Existing SourceMod plugin 1.1 installations remain compatible." \
+            "$zip" "$zip.sha256"
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json url,isDraft,assets
