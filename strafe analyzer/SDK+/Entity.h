@@ -194,76 +194,131 @@ public:
 	void* animating()
 	{
 #ifdef _WIN64
+		return nullptr;
+#else
+#ifdef _WIN64
 		return reinterpret_cast<void*>(uintptr_t(this) + 0x8);
 #else
 		return reinterpret_cast<void*>(uintptr_t(this) + 0x4);
 #endif
-	}
+	
+#endif
+}
 	void* networkable()
 	{
+#ifdef _WIN64
+		return nullptr;
+#else
 #ifdef _WIN64
 		return reinterpret_cast<void*>(uintptr_t(this) + 0x10);
 #else
 		return reinterpret_cast<void*>(uintptr_t(this) + 0x8);
 #endif
-	}
+	
+#endif
+}
 	//ICollideable* collideable() {
 	//	using original_fn = ICollideable * (__thiscall*)(void*);
 	//	return (*(original_fn**)this)[3](this);
 	//}
 	ClientClass* client_class() 
 	{
+#ifdef _WIN64
+		return nullptr;
+#else
 		using original_fn = ClientClass * (__thiscall*)(void*);
 		return (*(original_fn**)networkable())[2](networkable());
-	}
+	
+#endif
+}
 
 	int index() 
 	{
+#ifdef _WIN64
+		return -1;
+#else
 		using original_fn = int(__thiscall*)(void*);
 		return (*(original_fn**)networkable())[10](networkable());
-	}
+	
+#endif
+}
 	bool is_player() 
 	{
+#ifdef _WIN64
+		return false;
+#else
 		using original_fn = bool(__thiscall*)(entity_t*);
 		return (*(original_fn**)this)[157](this);
-	}
+	
+#endif
+}
 	bool is_weapon() 
 	{
+#ifdef _WIN64
+		return false;
+#else
 		using original_fn = bool(__thiscall*)(entity_t*);
 		return (*(original_fn**)this)[165](this);
-	}
+	
+#endif
+}
 	bool setup_bones(matrix_t* out, int max_bones, int mask, float time) 
 	{
+#ifdef _WIN64
+		(void)out; (void)max_bones; (void)mask; (void)time; return false;
+#else
 		if (!this)
 			return false;
 
 		using original_fn = bool(__thiscall*)(void*, matrix_t*, int, int, float);
 		return (*(original_fn**)animating())[13](animating(), out, max_bones, mask, time);
-	}
+	
+#endif
+}
 
 	void set_model_index(int index) 
 	{
+#ifdef _WIN64
+		(void)index;
+#else
 		using original_fn = void(__thiscall*)(void*, int);
 		return (*(original_fn**)this)[75](this, index);
-	}
+	
+#endif
+}
 
 	void net_pre_data_update(int update_type) 
 	{
+#ifdef _WIN64
+		(void)update_type;
+#else
 		using original_fn = void(__thiscall*)(void*, int);
 		return (*(original_fn**)networkable())[6](networkable(), update_type);
-	}
+	
+#endif
+}
 
 	void net_release() 
 	{
+#ifdef _WIN64
+		return;
+#else
 		using original_fn = void(__thiscall*)(void*);
 		return (*(original_fn**)networkable())[1](networkable());
-	}
+	
+#endif
+}
 
 	int net_set_destroyed_on_recreate_entities() 
 	{
+#ifdef _WIN64
+		return 0;
+#else
 		using original_fn = int(__thiscall*)(void*);
 		return (*(original_fn**)networkable())[13](networkable());
-	}
+	
+#endif
+}
 
 	NETVAR("DT_CSPlayer", "m_fFlags", flags, int);
 	OFFSET(bool, dormant, 0xED);
@@ -314,36 +369,61 @@ public:
 
 	float inaccuracy() 
 	{
+#ifdef _WIN64
+		return 0.0f;
+#else
 		using original_fn = float(__thiscall*)(void*);
 		return (*(original_fn**)this)[478](this);
-	}
+	
+#endif
+}
 
 	float get_spread() 
 	{
+#ifdef _WIN64
+		return 0.0f;
+#else
 		using original_fn = float(__thiscall*)(void*);
 		return (*(original_fn**)this)[448](this);
-	}
+	
+#endif
+}
 
 	void update_accuracy_penalty() 
 	{
+#ifdef _WIN64
+		return;
+#else
 		using original_fn = void(__thiscall*)(void*);
 		(*(original_fn**)this)[479](this);
-	}
+	
+#endif
+}
 };
 
 class player_t : public entity_t 
 {
 private:
 	template <typename T>
-	T& read(uintptr_t offset) 
+	T& read(uintptr_t offset)
 	{
+#ifdef _WIN64
+		static T unavailable{};
+		(void)offset;
+		return unavailable;
+#else
 		return *reinterpret_cast<T*>(reinterpret_cast<uintptr_t>(this) + offset);
+#endif
 	}
 
 	template <typename T>
-	void write(uintptr_t offset, T data) 
+	void write(uintptr_t offset, T data)
 	{
+#ifdef _WIN64
+		(void)offset; (void)data;
+#else
 		*reinterpret_cast<T*>(reinterpret_cast<uintptr_t>(this) + offset) = data;
+#endif
 	}
 
 public:
@@ -416,25 +496,45 @@ public:
 
 	void update_client_side_animations() 
 	{
+#ifdef _WIN64
+		return;
+#else
 		using original_fn = void(__thiscall*)(void*);
 		(*(original_fn**)this)[223](this);
-	}
+	
+#endif
+}
 
 	vec3_t& abs_origin() 
 	{
+#ifdef _WIN64
+		static vec3_t unavailable{}; return unavailable;
+#else
 		using original_fn = vec3_t & (__thiscall*)(void*);
 		return (*(original_fn**)this)[10](this);;
-	}
+	
+#endif
+}
 	vec3_t& abs_angles() 
 	{
+#ifdef _WIN64
+		static vec3_t unavailable{}; return unavailable;
+#else
 		using original_fn = vec3_t & (__thiscall*)(void*);
 		return (*(original_fn**)this)[11](this);;
-	}
+	
+#endif
+}
 
 	int move_type() 
 	{
+#ifdef _WIN64
+		return 0;
+#else
 		static int type = netvar_manager::get_net_var(fnv::hash("DT_BaseEntity"), fnv::hash("m_nRenderMode")) + 1;
 		return read<int>(type);
-	}
+	
+#endif
+}
 
 };
