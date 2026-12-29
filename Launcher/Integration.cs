@@ -7,6 +7,9 @@ using System.Security.Cryptography;
 using System.Runtime.InteropServices;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 
 namespace StrafeAnalyzer.Launcher;
 
@@ -74,7 +77,64 @@ internal static class Game {
     }
 }
 
+// Only inspect running local SRCDS instances. No probes or connections.
+internal sealed class LocalServer {
+    public const int Magic=0x324C4153;
+    public string Root {get;}
+    public int Address {get;}
+    public int Port {get;}
+    public long Started {get;}
+    public string Endpoint {get;}
+    internal LocalServer(string root,long started,int address,int port) {
+        Root=root; Started=started; Address=address; Port=port;
+        Endpoint=new IPEndPoint(ToIP(address),port).ToString();
+    }
+    static IPAddress ToIP(int n) => new IPAddress(new[]{(byte)(n>>24),(byte)(n>>16),(byte)(n>>8),(byte)n});
+    public bool SameAs(LocalServer other) => other!=null && Root.Equals(other.Root,StringComparison.OrdinalIgnoreCase)
+        && Started==other.Started && Address==other.Address && Port==other.Port;
+
+    static IEnumerable<IPAddress> Addresses() => NetworkInterface.GetAllNetworkInterfaces()
+        .Where(n=>n.OperationalStatus==OperationalStatus.Up)
+        .SelectMany(n=>n.GetIPProperties().UnicastAddresses)
+        .Select(a=>a.Address).Where(ip=>ip.AddressFamily==AddressFamily.InterNetwork);
+
+    internal static LocalServer Read(string root,DateTime started,IEnumerable<IPAddress> local) {
+        string sm=Path.Combine(root,"cstrike","addons","sourcemod");
+        string path=Path.Combine(sm,"data","strafe_local.endpoint");
+        if(!File.Exists(Path.Combine(sm,"plugins","strafe_local.smx")) ||
+            !File.Exists(path) || File.GetLastWriteTimeUtc(path)<started) return null;
+        using var r=new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete));
+        if(r.BaseStream.Length!=12 || r.ReadInt32()!=Magic) return null;
+        int address=r.ReadInt32(), port=r.ReadInt32();
+        if(address==0 || port<1 || port>65535) return null;
+        var ip=ToIP(address);
+        if(!IPAddress.IsLoopback(ip) && !local.Contains(ip)) return null;
+        return new LocalServer(root,started.Ticks,address,port);
+    }
+    internal static LocalServer Select(List<LocalServer> servers,string preferred) {
+        if(servers.Count==1) return servers[0];
+        var matching=servers.Where(s=>s.Root.Equals(preferred,StringComparison.OrdinalIgnoreCase)).ToList();
+        return matching.Count==1 ? matching[0] : null;
+    }
+    internal static LocalServer Find(string preferred,out bool ambiguous) {
+        var servers=new List<LocalServer>();
+        foreach(var p in Process.GetProcessesByName("srcds_win64")) {
+            using(p) try {
+                string path=p.MainModule?.FileName;
+                if(string.IsNullOrEmpty(path)) continue;
+                var server=Read(Path.GetDirectoryName(path),p.StartTime.ToUniversalTime(),Addresses());
+                if(server!=null && !p.HasExited) servers.Add(server);
+            } catch(Exception ex) when(ex is IOException or InvalidOperationException or UnauthorizedAccessException
+                or System.ComponentModel.Win32Exception) { /* Session ended or files are being replaced. */ }
+        }
+        var result=Select(servers,preferred);
+        ambiguous=servers.Count>1 && result==null;
+        return result;
+    }
+}
+
 internal sealed class Session : IDisposable {
+    public LocalServer Server {get;}
     readonly string request, data;
     readonly int lease;
     readonly Feed feed;
@@ -84,7 +144,9 @@ internal sealed class Session : IDisposable {
     public bool Fresh=>lastFrame>=0 && clock.ElapsedMilliseconds-lastFrame<800;
     public bool Timeout=>clock.ElapsedMilliseconds-(lastFrame<0 ? 0 : lastFrame)>8000;
 
-    public Session(string root) {
+    public Session(LocalServer server) {
+        Server=server;
+        string root=server.Root;
         if(string.IsNullOrWhiteSpace(root) || !Path.IsPathRooted(root) || root.StartsWith(@"\\") ||
             new DriveInfo(Path.GetPathRoot(root)).DriveType!=DriveType.Fixed) throw new IOException("Выберите локальный диск сервера.");
         string sm=Path.Combine(root,"cstrike","addons","sourcemod");
@@ -100,6 +162,7 @@ internal sealed class Session : IDisposable {
         if(clock.ElapsedMilliseconds>=nextWrite) {
             using(var w=new BinaryWriter(new FileStream(request,FileMode.Create,FileAccess.Write,FileShare.ReadWrite))) {
                 w.Write(lease); w.Write((int)DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                w.Write(LocalServer.Magic); w.Write(Server.Address); w.Write(Server.Port);
             }
             nextWrite=clock.ElapsedMilliseconds+900;
         }

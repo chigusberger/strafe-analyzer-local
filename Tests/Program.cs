@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Drawing;
 using System.Text;
+using System.Net;
+using System.Collections.Generic;
 using StrafeAnalyzer;
 using StrafeAnalyzer.Launcher;
 using static StrafeAnalyzer.Buttons;
@@ -104,9 +106,35 @@ static class Program {
         Directory.CreateDirectory(Path.Combine(dir,"plugins")); Directory.CreateDirectory(Path.Combine(dir,"data"));
         File.WriteAllText(Path.Combine(dir,"plugins","strafe_local.smx"),"test");
         string request=Path.Combine(dir,"data","strafe_local.request");
-        using(var session=new Session(tmp)) {
+        string info=Path.Combine(dir,"data","strafe_local.endpoint");
+        var addresses=new[]{IPAddress.Parse("192.168.22.9")};
+        LocalServer Probe(int ip,int port,int magic=LocalServer.Magic) {
+            using(var w=new BinaryWriter(File.Create(info))) { w.Write(magic); w.Write(ip); w.Write(port); }
+            return LocalServer.Read(tmp,DateTime.MinValue,addresses);
+        }
+        var loop=Probe(0x7f000002,28437);
+        Check(loop?.Endpoint=="127.0.0.2:28437","non-default loopback address and port");
+        int lan=unchecked((int)0xc0a81609);
+        var server=Probe(lan,30219);
+        Check(server?.Endpoint=="192.168.22.9:30219","LAN byte order");
+        Check(!server.SameAs(loop) && !server.SameAs(Probe(lan,30220)),"server and port change");
+        Check(Probe(lan+1,30219)==null && Probe(0,30219)==null,"reject unassigned IPs");
+        Check(Probe(lan,-1)==null && Probe(lan,65536)==null && Probe(lan,0)==null,"invalid port");
+        Check(Probe(lan,30219,0)==null,"bad advertisement");
+        File.WriteAllBytes(info,new byte[7]);
+        Check(LocalServer.Read(tmp,DateTime.MinValue,addresses)==null,"partial endpoint");
+        server=Probe(lan,30219);
+        Check(LocalServer.Read(tmp,DateTime.UtcNow.AddSeconds(1),addresses)==null,"stale endpoint");
+        var servers=new List<LocalServer>{server};
+        Check(LocalServer.Select(servers,"")==server,"automatic folder");
+        servers.Add(new LocalServer(tmp+"-other",0,lan,30101));
+        Check(LocalServer.Select(servers,"")==null && LocalServer.Select(servers,tmp)==server,"ambiguous server");
+        using(var session=new Session(server)) {
             Check(session.Read(out _)==null && !session.Fresh,"no data");
-            int id=BitConverter.ToInt32(File.ReadAllBytes(request),0);
+            byte[] hello=File.ReadAllBytes(request);
+            int id=BitConverter.ToInt32(hello,0);
+            Check(hello.Length==20 && BitConverter.ToInt32(hello,8)==LocalServer.Magic &&
+                BitConverter.ToInt32(hello,12)==lan && BitConverter.ToInt32(hello,16)==30219,"lease matches endpoint");
             File.WriteAllBytes(Path.Combine(dir,"data","strafe_local.bin"),Packet(5,4,id).ToArray());
             Check(session.Read(out reset).Count==5 && reset && session.Fresh,"live handshake");
         }
@@ -163,6 +191,12 @@ static class Program {
         Console.WriteLine("PASS offscreen WinForms HUD, 4 graph styles");
     }
     static void Extra(string path) {
+        if(path.StartsWith("--server=")) {
+            var actual=LocalServer.Find("",out var ambiguous);
+            Check(!ambiguous && actual?.Endpoint==path.Substring(9),"running server IP and port: "+actual?.Endpoint);
+            Console.WriteLine("PASS running SRCDS discovery "+actual.Endpoint);
+            return;
+        }
         if(Directory.Exists(path)) { Check(Game.Compatible(path),"installed fingerprint"); Console.WriteLine("PASS installed x64 client"); return; }
         if(path.EndsWith(".bin")) {
             using var file=File.OpenRead(path);

@@ -19,7 +19,8 @@ internal sealed class MainForm : Form {
     readonly Dashboard view;
     readonly Hud hud;
     readonly Label state,detail,folder,activity;
-    readonly Button enable,record,server;
+    readonly Button enable,record,server,copy;
+    LocalServer detected;
     readonly CheckBox automatic;
     readonly HashSet<int> held=new HashSet<int>();
     Stage stage;
@@ -44,9 +45,11 @@ internal sealed class MainForm : Form {
         Caption("SOURCE    /    LOCAL     x64",375,24,210,25,Muted,10);
         state=Caption("",22,64,562,30,Accent,14);
         detail=Caption("",22,97,560,49,Paper);
-        Caption("Папка локального сервера",22,151,380,23,Muted);
-        folder=Caption(cfg.Server,22,176,422,24,Paper);
-        server=ActionButton("Выбрать…",450,155,132,42,ChooseServer);
+        Caption("Локальный сервер  /  IPv4 и порт",22,151,300,23,Muted);
+        folder=Caption("Поиск сервера…",22,176,301,24,Paper);
+        copy=ActionButton("Копировать",326,155,128,42,CopyAddress);
+        copy.Enabled=false;
+        server=ActionButton("Папка…",462,155,120,42,ChooseServer);
         automatic=new CheckBox {Text="Автоматически включать при запуске CS:S с -insecure",Checked=cfg.Auto,Bounds=new Rectangle(22,208,558,27)};
         Controls.Add(automatic);
         automatic.CheckedChanged+=(_,_)=> {
@@ -91,16 +94,22 @@ internal sealed class MainForm : Form {
         state.ForeColor=value==Stage.Ready ? cfg.Synced : value is Stage.Error or Stage.Incompatible ? cfg.Lost : Accent;
         enable.Text=wanted?"Disable":"Enable";
         enable.Enabled=playback==null;
-        server.Enabled=session==null;
+        server.Enabled=playback==null;
         record.Enabled=value==Stage.Ready;
         if(lastMessage==title+message) return;
         lastMessage=title+message;
         Local.Log(value+" | "+title+" | "+message);
     }
+    void CopyAddress() {
+        var current=LocalServer.Find(cfg.Server,out _);
+        if(detected==null || !detected.SameAs(current)) { nextScan=0; return; }
+        Clipboard.SetText("connect "+current.Endpoint);
+        activity.Text="Скопировано   ·   connect "+current.Endpoint;
+    }
     void ChooseServer() {
         using var picker=new FolderBrowserDialog {Description="Выберите каталог, содержащий cstrike",SelectedPath=cfg.Server,ShowNewFolderButton=false};
         if(picker.ShowDialog(this)!=DialogResult.OK) return;
-        cfg.Server=folder.Text=picker.SelectedPath;
+        cfg.Server=picker.SelectedPath;
         Save(); nextScan=0;
     }
     void Toggle() {
@@ -119,6 +128,10 @@ internal sealed class MainForm : Form {
         EndFeed(); game?.Dispose(); game=null; blocked=null;
     }
     void Scan() {
+        detected=LocalServer.Find(cfg.Server,out bool ambiguous);
+        if(session!=null && !session.Server.SameAs(detected)) EndFeed();
+        copy.Enabled=detected!=null;
+        folder.Text=detected?.Endpoint ?? (ambiguous?"Несколько серверов — выберите папку":"Ожидание SRCDS и плагина 1.1");
         if(game!=null && game.HasExited) { Disconnect(); wanted=cfg.Auto; }
         if(game==null) {
             game=Game.Find();
@@ -134,8 +147,13 @@ internal sealed class MainForm : Form {
             Set(disabled?Stage.Disabled:Stage.Detected,disabled?"Анализатор отключён":"Игра обнаружена","CS:S x64   ·   -insecure   ·   PID "+game.Id);
             return;
         }
+        if(detected==null) {
+            Set(Stage.Initializing,"Поиск локального сервера",ambiguous?"Выберите папку нужного сервера.":"Проверьте srcds_win64, -insecure, sv_lan 1 и strafe_local.smx версии 1.1.");
+            return;
+        }
         if(session==null) {
-            session=new Session(cfg.Server);
+            session=new Session(detected);
+            Local.Log("SRCDS • "+detected.Endpoint);
             Set(Stage.Loaded,"Модуль анализа загружен","StrafeAnalyzer.Core x64   ·   проверка канала SourceMod");
         }
     }
@@ -165,7 +183,7 @@ internal sealed class MainForm : Form {
             if(!session.Fresh || view.Engine.Latest==null) {
                 if(stage==Stage.Ready) { StopRecording(); view.Reset(); }
                 hud.Hide();
-                if(session.Timeout) Set(Stage.Error,"Нет свежих тиков","Проверьте сервер, -insecure, sv_lan 1 и strafe_local.smx. Подключитесь к 127.0.0.1 и войдите в команду. Ожидание продолжается.");
+                if(session.Timeout) Set(Stage.Error,"Нет свежих тиков","В консоли игры выполните connect "+session.Server.Endpoint+" и войдите в команду. Ожидание продолжается.");
                 else Set(Stage.Initializing,"Инициализация анализатора","Ожидание команд живого игрока на локальном сервере.");
                 return;
             }
@@ -233,6 +251,7 @@ internal sealed class MainForm : Form {
         view.Reference=samples; view.ReferenceMap=view.Map=map;
         view.Replay=true; view.Estimated=dialog.FileName.EndsWith(".replay",StringComparison.OrdinalIgnoreCase);
         playback=new Playback(view,samples) {Text=Path.GetFileName(dialog.FileName)+"   ·   "+map};
+        copy.Enabled=false; folder.Text="Просмотр повтора";
         playback.FormClosed+=(_,_)=> {
             playback=null; view.Replay=view.Estimated=false; view.Reset(); nextScan=0;
         };

@@ -28,7 +28,7 @@ public enum PathStyle { Line, Dots }
 public enum Mode { Bhop, Surf, KZ, HNS }
 
 public sealed class Settings {
-    [Browsable(false)] public string Server {get;set;}=@"C:\CSS_BHOP";
+    [Browsable(false)] public string Server {get;set;}="";
     [Browsable(false)] public bool Auto {get;set;}
     [Category("1 · HUD")] public bool StrafeTrainer {get;set;}=true;
     [Category("1 · HUD")] public bool SyncTrainer {get;set;}=true;
