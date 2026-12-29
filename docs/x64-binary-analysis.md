@@ -546,3 +546,12 @@ The PE header check is also bounded:
 - machine, optional-header magic, timestamp and image size must all match the known x64 image.
 
 This is a meaningful fail-closed improvement: unsupported client builds are rejected before interface discovery, rather than after it. Supported build discovery continues only for the exact fingerprint already analyzed. The x64 hook guard and safe-mode exit remain unchanged.
+
+
+## Full entity SDK quarantine on x64 (build #199)
+
+A wider source audit found that guarding only the generic netvar macros and the entity-list interface was insufficient. `Entity.h` still exposed numerous legacy x86 virtual calls directly: networkable/animating subobjects, ClientClass/index access, player/weapon classification, bone setup, model updates, network notifications, weapon accuracy methods, animation updates, absolute transforms, and movement-type reads.
+
+These entry points are now explicitly fail-closed on `_WIN64`. They return neutral values or no-op without dereferencing legacy vtable slots or object offsets. The original x86 paths remain in the `#else` branches. The generic `NETVAR`, `NETVAR_PTR`, and `OFFSET` accessors are likewise quarantined on x64, and `IClientEntityList::get_client_entity` returns null until its native slot and ABI are proven.
+
+This closes a broad class of accidental x64 memory access across the SDK rather than guarding only the currently known call sites. It is intentionally not described as restoring entity support: entity-dependent x64 features remain unavailable until the actual Source x64 layouts and virtual method contracts are recovered.
