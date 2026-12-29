@@ -34,7 +34,7 @@
 
 Скрипт восстанавливает NuGet-зависимости, затем собирает решение через MSBuild.
 
-GitHub Actions собирает Analyzer DLL (Release x64), публикует self-contained Injector (Windows x64) и объединяет их в artifact `StrafeAnalyzerLocal-Windows-x64`. Последняя проверенная сборка: workflow run [#185](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52411543497) для commit `66229171d6a322fa19b93950a5dad53c9b2da871`; успешно завершены NuGet restore, MSBuild Analyzer Release x64, публикация Injector и загрузка artifact. Это подтверждает сборку и упаковку, но не runtime-совместимость с игрой. Успешная компиляция не означает, что загрузка DLL и функции анализатора проверены в самой игре.
+GitHub Actions собирает Analyzer DLL (Release x64), публикует self-contained Injector (Windows x64) и объединяет их в artifact `StrafeAnalyzerLocal-Windows-x64`. Последняя проверенная сборка: workflow run [#190](https://github.com/chigusberger/strafe-analyzer-local/actions/runs/52414767647) для commit `02eb634a8632aef6e9b286a569d0b46e457bcfa7`; успешно завершены NuGet restore, MSBuild Analyzer Release x64, публикация Injector и загрузка artifact. Это подтверждает сборку и упаковку, но не runtime-совместимость с игрой. Успешная компиляция не означает, что загрузка DLL и функции анализатора проверены в самой игре.
 
 ## Текущее состояние
 
@@ -46,14 +46,14 @@ GitHub Actions собирает Analyzer DLL (Release x64), публикует s
 - [x] Переключён Injector на обнаружение актуального `cstrike_win64.exe` и проверку PE x64.
 - [x] Собрать Analyzer DLL для x64 и опубликовать x64 artifact (workflow #59; PE x64 проверен для EXE и DLL).
 - [x] Получить x64-бинарники CS:S и выполнить первичную PE/export/string/RTTI-инвентаризацию (см. [отчёт](docs/x64-binary-analysis.md)).
-- [x] По журналу реального запуска подтверждены PE fingerprint, адрес ClientMode/CreateMove, CGlobalVars, `GetAllClasses` и цепочка из 200 ClientClass.
-- [ ] Проверить x64 layout `RecvProp`, рекурсивных RecvTable и netvar callback; проверить реальные сигнатуры хуков и методы Entity.
+- [x] По журналам реального запуска подтверждены PE fingerprint и обнаружение публичных интерфейсов. Предыдущая гипотеза об адресе ClientMode/CreateMove опровергнута статическим анализом; x64 хуки остаются отключены.
+- [ ] Подтвердить x64 ABI `ClientMode`, `CUserCmd`, `RecvProp`, RecvTable callbacks и методы Entity по реальному коду и данным.
 - [x] Удалён жёстко заданный список разрешённых удалённых серверов; Analyzer больше не зависит от `Servers.h` и `serverbrowser.dll` для запуска.
 - [x] Реализовать локальные JSON-конфигурации в `%LOCALAPPDATA%\\StrafeAnalyzerLocal\\Config` и добавить кнопки сохранения/загрузки.
 - [x] Добавлен локальный x64 Injector: обнаружение `cstrike_win64.exe`, выбор процесса, ручная загрузка и опциональная автоинъекция при запуске игры.
 - [x] Добавлены подтверждение режима `-insecure`, сохранение настроек и тёмное оформление загрузчика по мотивам оригинала.
 - [x] Проверить загрузку DLL и инициализацию хуков по пользовательскому журналу; выявлен вылет после установки хуков.
-- [ ] Повторно включить хуки только после отдельной ABI-валидации всех используемых структур и vtable методов.
+- [ ] Включить хуки только после отдельной ABI-валидации всех используемых структур, объектов, vtable методов и callback-сигнатур.
 - [ ] Проверить Sync Trainer и Show Keys в CS:S x64.
 - [ ] Подготовить релизный комплект.
 
