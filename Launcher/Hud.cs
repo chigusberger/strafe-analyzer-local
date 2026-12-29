@@ -1,0 +1,260 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Linq;
+using System.Windows.Forms;
+using static System.Math;
+
+namespace StrafeAnalyzer.Launcher;
+
+internal sealed class Hud : Form {
+    public readonly Dashboard View;
+    public Hud(Dashboard view) {
+        View=view;
+        FormBorderStyle=FormBorderStyle.None;
+        ShowInTaskbar=false;
+        StartPosition=FormStartPosition.Manual;
+        TopMost=true;
+        DoubleBuffered=true;
+        BackColor=TransparencyKey=Color.Fuchsia;
+    }
+    protected override bool ShowWithoutActivation=>true;
+    protected override CreateParams CreateParams {
+        get {
+            var cp=base.CreateParams;
+            cp.ExStyle|=0x80000|0x20|0x08000000|0x80; // layered, click-through, no activation, tool window
+            return cp;
+        }
+    }
+    protected override void OnPaint(PaintEventArgs e) => View.Render(e.Graphics,ClientSize);
+}
+
+internal sealed class Dashboard : IDisposable {
+    readonly Settings cfg;
+    public Analyzer Engine;
+    Sample[] reference=Array.Empty<Sample>();
+    int firstTakeoff;
+    public Sample[] Reference {
+        get=>reference;
+        set { reference=value; firstTakeoff=Array.FindIndex(value,s=>s.Takeoff); }
+    }
+    public string Map="", ReferenceMap="";
+    public bool Recording, Replay, Estimated, Paused;
+    readonly Font font=new Font("Segoe UI",10,FontStyle.Regular,GraphicsUnit.Point);
+    readonly Font bold=new Font("Segoe UI",11,FontStyle.Bold,GraphicsUnit.Point);
+    static readonly Color Bg=Color.FromArgb(11,17,26), Grid=Color.FromArgb(42,57,76);
+    static readonly Color Text=Color.FromArgb(219,232,248), Dim=Color.FromArgb(155,176,203);
+    Graphics g;
+    Size size;
+    public Dashboard(Settings settings) { cfg=settings; Reset(); }
+    public void Reset() { Engine=new Analyzer(2048,32,cfg.LossTolerance,cfg.Smooth); Paused=false; }
+    public void Dispose() { font.Dispose(); bold.Dispose(); }
+    void Box(Color c,int x,int y,int w,int h) {
+        using var brush=new SolidBrush(c);
+        g.FillRectangle(brush,x,y,w,h);
+    }
+    void Label(string s,int x,int y,Color c,bool heading=false) {
+        using var brush=new SolidBrush(c);
+        g.DrawString(s,heading?bold:font,brush,x,y);
+    }
+    void Line(Color c,int x,int y,int u,int v,int width=1) {
+        using var pen=new Pen(c,width);
+        g.DrawLine(pen,x,y,u,v);
+    }
+    Point Place(int x,int y,int w,int h) => new Point(Max(0,Min(size.Width-w,size.Width*x/100-w/2)),Max(0,Min(size.Height-h,size.Height*y/100-h/2)));
+    Color State(Sample s) => s.Lost ? cfg.Lost : s.State==Sync.Counter ? cfg.Counter : s.State==Sync.Synced ? cfg.Synced : cfg.Missed;
+    Color Side(Direction d) => d==Direction.Left ? cfg.Left : d==Direction.Right ? cfg.Right : Grid;
+    public void Render(Graphics graphics,Size viewport) {
+        if(Engine.Latest==null || viewport.Width<400 || viewport.Height<300) return;
+        g=graphics; size=viewport;
+        g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
+        var last=Engine.Latest;
+        var window=Engine.History.Last(512);
+        if(cfg.StrafeTrainer || cfg.ScrollGraph || cfg.VelocityGraph || cfg.DirectionGraph) Graphs();
+        if(cfg.SyncTrainer) SyncList();
+        if(cfg.Route) Route(last,window);
+        Info(last,window);
+        g=null;
+    }
+    void Graphs() {
+        var ticks=Engine.History.Last(Min(cfg.History,(size.Width-50)/cfg.DataWidth));
+        int step=cfg.DataWidth, w=Max(260,step*ticks.Length), h=Min(180,20*cfg.DataHeight);
+        int height=34+(cfg.StrafeTrainer?h+6:0)+(cfg.VelocityGraph?64:0)+(cfg.ScrollGraph?16:0)+(cfg.DirectionGraph?16:0);
+        var p=Place(cfg.Centered?50:cfg.GraphX,cfg.GraphY,w+24,height);
+        int x=p.X+12, y=p.Y+6;
+        Box(Bg,p.X,p.Y,w+24,height);
+        var last=ticks[ticks.Length-1];
+        Label($"{last.Speed:0.0} u/s    Δ {last.Delta:+0.00;-0.00;0}°   ideal {last.Ideal:0.00}°",x,y,Text,true);
+        y+=25;
+        if(cfg.StrafeTrainer) {
+            int Y(double angle) => y+(int)(Min(20,angle)*h/20)*(cfg.Invert?1:-1)+(cfg.Invert?0:h);
+            if(cfg.Style==GraphStyle.Horizontal || cfg.Style==GraphStyle.Vertical) {
+                bool horiz=cfg.Style==GraphStyle.Horizontal;
+                double ratio=last.Ideal>0 ? Min(2,last.DisplayYaw/last.Ideal) : 0;
+                if(cfg.Invert) ratio=2-ratio;
+                if(horiz) {
+                    Box(Grid,x,y+h/2-5,w,10);
+                    Box(State(last),x,y+h/2-5,(int)(w*ratio/2),10);
+                    Line(cfg.Ideal,x+w/2,y,x+w/2,y+h,2);
+                } else {
+                    Box(Grid,x+w/2-6,y,12,h);
+                    int n=(int)(h*ratio/2);
+                    Box(State(last),x+w/2-6,y+h-n,12,n);
+                    Line(cfg.Ideal,x+w/2-30,y+h/2,x+w/2+30,y+h/2,2);
+                }
+            } else {
+                for(int i=0;i<ticks.Length;i++) {
+                    int u=x+i*step;
+                    var s=ticks[i];
+                    int a=Y(s.DisplayYaw);
+                    if(cfg.Style==GraphStyle.Filled) Box(State(s),u,Min(a,Y(0)),step,Abs(a-Y(0)));
+                    else if(i>0) Line(State(s),u-step,Y(ticks[i-1].DisplayYaw),u,a,cfg.LineSize);
+                    if(i>0) Line(cfg.Ideal,u-step,Y(ticks[i-1].Ideal),u,Y(s.Ideal),cfg.LineSize);
+                }
+            }
+            y+=h+6;
+        }
+        if(cfg.VelocityGraph) {
+            Line(Grid,x,y+58,x+w,y+58);
+            bool compare=Reference.Length>1 && ReferenceMap==Map && !Replay;
+            int first=firstTakeoff;
+            var takeoff=compare ? Engine.History.Last(2048).FirstOrDefault(s=>s.Takeoff && s.Jumps==1) : null;
+            int Index(Sample s) => takeoff==null || first<0 ? -1 :
+                first+(int)Round((s.Tick.Command-takeoff.Tick.Command)*s.Tick.Interval/Reference[first].Tick.Interval);
+            double peak=Max(350,ticks.Max(s=>s.Speed));
+            if(compare) foreach(var t in ticks) {
+                int j=Index(t);
+                if(j>=0 && j<Reference.Length) peak=Max(peak,Reference[j].Speed);
+            }
+            int Y(double speed)=>y+58-(int)(54*speed/peak);
+            for(int i=1;i<ticks.Length;i++) {
+                int u=x+i*step;
+                Line(ticks[i].Lost?cfg.Lost:cfg.Synced,u-step,Y(ticks[i-1].Speed),u,Y(ticks[i].Speed),cfg.LineSize);
+                if(!compare) continue;
+                int a=Index(ticks[i-1]), b=Index(ticks[i]);
+                if(a>=0 && b>=0 && a<Reference.Length && b<Reference.Length)
+                    Line(cfg.Ideal,u-step,Y(Reference[a].Speed),u,Y(Reference[b].Speed));
+            }
+            y+=64;
+        }
+        for(int i=0;i<ticks.Length;i++) {
+            var s=ticks[i]; int u=x+i*step;
+            if(cfg.ScrollGraph) {
+                Box(s.Tick.Ground?cfg.Ideal:Grid,u,y,step,5);
+                Box(s.Tick.Jump?cfg.Missed:Grid,u,y+6,step,5);
+            }
+            if(cfg.DirectionGraph) {
+                int v=y+(cfg.ScrollGraph?16:0);
+                Box(Side(s.Mouse),u,v,step,5);
+                Box(s.State==Sync.Counter?cfg.Counter:Side(Analyzer.Side(s.Key)),u,v+6,step,5);
+            }
+        }
+    }
+    void SyncList() {
+        var list=Engine.Switches.Last(cfg.SwitchHistory);
+        int h=54+list.Length*19;
+        var p=Place(cfg.SyncX,cfg.SyncY,220,h);
+        Box(Bg,p.X,p.Y,220,h);
+        Label("Sync Trainer",p.X+10,p.Y+6,Text,true);
+        int y=p.Y+30;
+        foreach(var s in list) {
+            int n=s.Latency.Value;
+            string detail=n==0?"Perfect":$"{(n>0?"Late":"Early")}  {Abs(n)} t";
+            Label($"J{s.Jumps}    S{s.Strafes}     {detail}",p.X+10,y,Side(s.Strafe));
+            y+=19;
+        }
+        Label(list.Length==0?"Waiting for a switch":$"Perfect   {list.Count(s=>s.Latency==0)} / {list.Length}     avg {list.Average(s=>s.Latency):+0.0;-0.0;0} t",p.X+10,y,Dim);
+    }
+    void Info(Sample s,Sample[] window) {
+        Tick t=s.Tick;
+        bool compass=cfg.MovementVectors||cfg.DeadZones;
+        int height=54+(cfg.ShowKeys?24:0)+(cfg.CoachingStats?60:0)+(cfg.FpsCheck?20:0)+(cfg.JumpEstimate?20:0)+(compass?112:0)
+            +(cfg.Tempo?20:0)+(cfg.ShowAngles?20:0);
+        var p=Place(cfg.InfoX,cfg.InfoY,282,height);
+        Box(Bg,p.X,p.Y,282,height);
+        int x=p.X+10,y=p.Y+5;
+        string mode=Replay?(Estimated?"SHAVIT ~":"REPLAY"):Recording?"REC":"LIVE";
+        Label($"{mode}   {cfg.Mode}   {1/t.Interval:0.#} Hz   {(Paused?"II":Map)}",x,y,Recording?cfg.Lost:cfg.Ideal,true);
+        y+=23;
+        Label($"J{s.Jumps}   S{s.Strafes}    {s.State}    #{t.Number}",x,y,State(s));
+        y+=22;
+        if(cfg.ShowKeys) {
+            int u=x;
+            foreach(var pair in new[]{(Buttons.Forward,"W"),(Buttons.Left,"A"),(Buttons.Back,"S"),(Buttons.Right,"D"),(Buttons.Jump,"JMP"),(Buttons.Duck,"CTRL")}) {
+                Label(pair.Item2,u,y,(t.Keys&pair.Item1)!=0?cfg.Synced:Dim); u+=pair.Item2.Length*9+13;
+            }
+            Label(s.Mouse.ToString(),u,y,Side(s.Mouse)==Grid?Dim:Side(s.Mouse));
+            y+=24;
+        }
+        if(cfg.CoachingStats) {
+            double? ratio=Coaching.Sensitivity(window);
+            var rise=window.LastOrDefault(a=>a.RiseTicks.HasValue);
+            double? range=Coaching.Range(window,cfg.TargetStrafes);
+            Label("Sensitivity ~   "+(ratio.HasValue?$"× {ratio:0.00}":"—"),x,y,Text);
+            Label($"Range ~   {cfg.TargetStrafes} / jump    "+(range.HasValue?$"{range:0.0}°":"—"),x,y+20,Text);
+            Label("Strafe delta   "+(rise==null?"—":$"{rise.RiseTicks} t to 80%"),x,y+40,Text);
+            y+=60;
+        }
+        if(cfg.FpsCheck) {
+            bool low=t.FpsMax>0 && t.FpsMax+0.01<1/t.Interval;
+            Label("fps_max   "+(t.FpsMax<0?"unavailable":t.FpsMax.ToString())+(low?"   below tickrate":""),x,y,low?cfg.Lost:Dim); y+=20;
+        }
+        if(cfg.Tempo) {
+            double? tempo=Coaching.Tempo(Engine.Switches.Last(cfg.SwitchHistory));
+            Label("Tempo   "+(tempo.HasValue?$"{tempo:0.00} switches/s":"—"),x,y,Text); y+=20;
+        }
+        if(cfg.ShowAngles) {
+            Label($"Yaw {t.Yaw:0.0}°   Pitch {t.Pitch:0.0}°   Roll {t.Roll:0.0}°",x,y,Text); y+=20;
+        }
+        if(cfg.JumpEstimate) {
+            var launch=window.LastOrDefault(a=>a.Takeoff);
+            double? d=launch==null?null:Coaching.FlightDistance(s,launch.Tick.Z);
+            Label("Flat landing ~   "+(d.HasValue?$"{d:0} u remaining":"—"),x,y,Dim); y+=20;
+        }
+        if(!compass) return;
+        int cx=x+58,cy=y+54;
+        double velocity=Coaching.VelocityYaw(t);
+        using var outline=new Pen(Grid);
+        g.DrawEllipse(outline,cx-47,cy-47,94,94);
+        if(cfg.DeadZones && s.Speed>30) {
+            double half=Coaching.DeadHalfAngle(s.Speed);
+            using var brush=new SolidBrush(Color.FromArgb(80,40,47));
+            g.FillPie(brush,cx-46,cy-46,92,92,(float)(t.Yaw-velocity-90-half),(float)(2*half));
+        }
+        void Vector(double degrees,Color color,int len) {
+            double a=degrees*PI/180;
+            Line(color,cx,cy,cx-(int)(Sin(a)*len),cy-(int)(Cos(a)*len),2);
+        }
+        if(cfg.MovementVectors) {
+            Vector(0,cfg.Ideal,46);
+            if(t.ForwardMove!=0 || t.SideMove!=0) Vector(Coaching.WishYaw(t)-t.Yaw,cfg.Missed,40);
+        }
+        if(s.Speed>0) Vector(velocity-t.Yaw,cfg.Synced,44);
+        Label("View",x+125,y+12,cfg.Ideal); Label("Velocity",x+125,y+32,cfg.Synced);
+        Label("Wish direction",x+125,y+52,cfg.Missed); Label("Dead zone",x+125,y+72,cfg.Lost);
+    }
+    void Route(Sample s,Sample[] history) {
+        var p=Place(cfg.RouteX,cfg.RouteY,212,208);
+        Box(Bg,p.X,p.Y,212,208);
+        bool reference=Reference.Length>1 && ReferenceMap==Map && !Replay;
+        Label(reference?"Route   /   reference":"Route   /   XY",p.X+10,p.Y+5,Text,true);
+        int x=p.X+106,y=p.Y+113;
+        double scale=85.0/cfg.DrawDistance;
+        var source=reference ? Reference : history;
+        var state=g.Save();
+        g.SetClip(new Rectangle(p.X+8,p.Y+28,196,172),CombineMode.Intersect);
+        Line(Grid,x-90,y,x+90,y); Line(Grid,x,y-85,x,y+85);
+        for(int i=1;i<source.Length;i++) {
+            var a=source[i-1].Tick; var b=source[i].Tick;
+            double dx=b.X-s.Tick.X,dy=b.Y-s.Tick.Y,dz=b.Z-s.Tick.Z;
+            if(dx*dx+dy*dy+dz*dz>cfg.DrawDistance*cfg.DrawDistance || source[i].Break ||
+                Abs(a.X-b.X)+Abs(a.Y-b.Y)>256) continue;
+            Color color=b.Ground?cfg.PathGround:b.Crouched||b.Duck?cfg.PathDuck:cfg.RouteLoss&&source[i].Lost?cfg.Lost:cfg.PathAir;
+            int u=x+(int)(dx*scale),v=y-(int)(dy*scale);
+            if(cfg.PathStyle==PathStyle.Line) Line(color,x+(int)((a.X-s.Tick.X)*scale),y-(int)((a.Y-s.Tick.Y)*scale),u,v,cfg.PathWidth);
+            else Box(color,u,v,cfg.PathWidth,cfg.PathWidth);
+        }
+        Box(Text,x-2,y-2,5,5);
+        g.Restore(state);
+    }
+}

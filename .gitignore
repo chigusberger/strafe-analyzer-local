@@ -29,3 +29,18 @@ strafe analyzer/Debug/vc142.idb
 strafe analyzer/Debug/vc142.idb
 strafe analyzer/Debug/vc142.idb
 strafe analyzer/Debug/vc142.idb
+
+# Local research, telemetry and generated packages
+*.dll
+*.dll*.xml
+*.bytes
+*.zip
+*.smx
+*.replay
+*.sal
+*.exe
+**/bin/
+**/obj/
+publish/
+artifacts/
+StrafeAnalyzerResearch/

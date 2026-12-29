@@ -1,0 +1,196 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Drawing;
+using System.Text;
+using StrafeAnalyzer;
+using StrafeAnalyzer.Launcher;
+using static StrafeAnalyzer.Buttons;
+using static System.Math;
+
+static class Program {
+    static int checks;
+    static void Check(bool success,string label) {
+        if(!success) throw new Exception("FAIL "+label);
+        checks++;
+    }
+    static void Near(double a,double b,string test)=>Check(Abs(a-b)<0.0001,test+" "+a+" vs "+b);
+    static Tick T(int n,float yaw=0,Buttons keys=Left,float speed=300,bool ground=false,float rate=100) =>
+        new Tick {Number=n,Command=n,Interval=1/rate,Time=n/rate,Yaw=yaw,Keys=keys,Vx=speed,Ground=ground,AirAccel=10,Gravity=800};
+    static void Movement() {
+        var expected=new[]{Direction.None,Direction.Forward,Direction.Back,Direction.Left,Direction.Right,Direction.ForwardLeft,Direction.ForwardRight,
+            Direction.BackLeft,Direction.BackRight,Direction.Counter,Direction.Counter};
+        int i=0;
+        foreach(var keys in new Buttons[]{0,Forward,Back,Left,Right,Forward|Left,Forward|Right,Back|Left,Back|Right,Left|Right,Forward|Back})
+            Check(Analyzer.KeyDirection(keys)==expected[i++],"key "+keys);
+        Near(Analyzer.Wrap(358),-2,"wrap"); Near(Analyzer.Wrap(-358),2,"wrap reverse");
+        Near(Analyzer.Wrap(1081),1,"multiple turns"); Near(Analyzer.Wrap(180),180,"boundary");
+        foreach(float rate in new[]{66f,100f,1f/0.015f}) {
+            var a=new Analyzer(4,2,1);
+            Tick Frame(int n,float yaw,Buttons keys,float v,bool ground=false)=>T(n,yaw,keys,v,ground,rate);
+            var first=Frame(1,179,Left,300,true); first.Vy=400;
+            var s=a.Add(first);
+            Near(s.Speed,500,"horizontal");
+            Near(s.Ideal,Atan2(300/rate,500)*180/PI,"perf "+rate);
+            s=a.Add(Frame(2,-179,Left|Jump,499,true));
+            Check(s.Mouse==Direction.Left && s.State==Sync.Synced && s.Strafe==Direction.Left && !s.Lost,"left/tolerance");
+            Near(s.Delta,2,"left Δ");
+            var jump=Frame(3,-178,Left|Jump,498); jump.Vz=270;
+            s=a.Add(jump);
+            Check(s.Jumps==1 && s.Takeoff && !s.Lost,"takeoff + one-tick loss tolerance");
+            Near(s.Ideal,1.18,"prespeed");
+            s=a.Add(Frame(4,-179,Left,490));
+            Check(s.Lost && s.State==Sync.Missed && s.Strafes==0,"mouse early");
+            s=a.Add(Frame(5,179,Right|Forward,495));
+            Check(s.Mouse==Direction.Right && s.Strafe==Direction.Right && s.Strafes==1 && s.Latency==1,"late diagonal");
+            s=a.Add(Frame(6,178,Left,500));
+            Check(s.State==Sync.Missed,"key early");
+            s=a.Add(Frame(7,179,Left,500));
+            Check(s.Latency==-1 && s.Strafes==2,"early");
+            s=a.Add(Frame(8,178,Right,500));
+            Check(s.Latency==0 && s.Strafes==3,"perfect");
+            Check(a.History.Count==4 && a.History[0].Tick.Number==5 && a.Switches.Count==2 && a.Switches[0].Latency==-1,"ring");
+            Check(a.Add(Frame(9,179,Left|Right,500)).State==Sync.Counter,"counter");
+            Check(a.Add(Frame(10,179,0,500)).Mouse==Direction.None,"no movement");
+            Check(a.Add(Frame(10,179,0,500))==null,"duplicate");
+            Check(a.Add(Frame(13,1,0,0)).Break && a.Switches.Count==0,"gap");
+            a.Reset(); a.Add(Frame(1,0,0,0,true));
+            Check(!a.Add(Frame(2,0,0,0)).Takeoff,"walked off ledge");
+        }
+        var engine=new Analyzer();
+        Check(engine.Add(null)==null,"missing");
+        foreach(float bad in new[]{float.NaN,float.PositiveInfinity,float.NegativeInfinity}) {
+            Check(engine.Add(T(1,bad))==null && engine.Add(T(1,0,Left,bad))==null,"bad float");
+            var invalid=T(1); invalid.Interval=bad;
+            Check(engine.Add(invalid)==null,"bad interval");
+        }
+        var zero=T(1,0,0,0); zero.Interval=0;
+        Check(engine.Add(zero)==null,"zero dt"); zero.Interval=0.01f; zero.AirAccel=0;
+        Near(engine.Add(zero).Ideal,0,"zero speed and acceleration");
+        Near(Analyzer.Perfect(300,0.01,1000),5.710593,"cap");
+        engine.Reset();
+        engine.Add(T(1)); engine.Add(T(2,2));
+        engine.Add(T(3,1.99f,Right));
+        Check(engine.Add(T(4,1,Right)).RiseTicks==1,"80 percent");
+        Near(Coaching.DeadHalfAngle(60),60,"dead zone");
+        var launch=T(1); launch.Vz=270; launch.SideMove=-450;
+        Near(Coaching.WishYaw(launch),90,"acceleration direction");
+        Check(Coaching.FlightDistance(new Analyzer().Add(launch),0)>195,"flat flight");
+        Console.WriteLine("PASS movement, synchronization, invalid and missing inputs, 66 / 66.67 / 100 Hz");
+    }
+    static MemoryStream Packet(int last,int epoch=2,int lease=1) {
+        var m=new MemoryStream();
+        var w=new BinaryWriter(m,Encoding.UTF8,true);
+        w.Write(Wire.Magic); w.Write(lease); w.Write(epoch); w.Write(last);
+        w.Write(Encoding.ASCII.GetBytes("bhop_test"));
+        for(int i=1;i<=last;i++) {
+            m.Position=Wire.Header+(i-1)%Wire.Slots*Wire.SlotSize;
+            w.Write(i); w.Write(epoch); Wire.Write(w,T(i)); w.Write(lease); w.Write(i);
+        }
+        return m;
+    }
+    static void Transport(string tmp) {
+        var feed=new Feed(1);
+        Check(feed.Poll(Packet(2,2,3),out _).Count==0,"old lease");
+        var half=Packet(3); half.SetLength(half.Length-2);
+        Check(feed.Poll(half,out _).Count==0,"partial write");
+        var batch=feed.Poll(Packet(3),out bool reset);
+        Check(reset && batch.Count==3 && batch[2].Number==3 && feed.Map=="bhop_test","packet");
+        Check(feed.Poll(Packet(3),out reset).Count==0 && !reset,"no duplicate");
+        Check(feed.Poll(Packet(4),out reset).Count==1 && !reset,"append");
+        Check(feed.Poll(Packet(1,4),out reset).Count==1 && reset,"reconnect");
+        Check(feed.Poll(Packet(2100,4),out reset).First().Command==53 && reset,"overrun");
+        string dir=Path.Combine(tmp,"cstrike","addons","sourcemod");
+        Directory.CreateDirectory(Path.Combine(dir,"plugins")); Directory.CreateDirectory(Path.Combine(dir,"data"));
+        File.WriteAllText(Path.Combine(dir,"plugins","strafe_local.smx"),"test");
+        string request=Path.Combine(dir,"data","strafe_local.request");
+        using(var session=new Session(tmp)) {
+            Check(session.Read(out _)==null && !session.Fresh,"no data");
+            int id=BitConverter.ToInt32(File.ReadAllBytes(request),0);
+            File.WriteAllBytes(Path.Combine(dir,"data","strafe_local.bin"),Packet(5,4,id).ToArray());
+            Check(session.Read(out reset).Count==5 && reset && session.Fresh,"live handshake");
+        }
+        Check(!File.Exists(request),"request removed");
+        Check(Game.Insecure("\"c:\\game path\\cstrike_win64.exe\" -insecure +map de_dust2"),"insecure");
+        foreach(string args in new[]{"","game -secure","game -insecure -secure","game -insecureX","game \"name -insecure\""})
+            Check(!Game.Insecure(args),"fail closed "+args);
+        Console.WriteLine("PASS protocol framing, rollover, server lease, launch gate");
+    }
+    static void Persistence(string tmp) {
+        var path=Path.Combine(tmp,"run.sal");
+        using(var run=new Recording(path,"bhop_тест")) for(int i=1;i<=1024;i++) run.Add(T(i,i,Left|Duck));
+        var samples=Recording.Load(path,m=>Check(m=="bhop_тест","map encoding")).ToArray();
+        Check(samples.Length==1024 && samples[1000].Duck && samples[1000].Yaw==1001,"record");
+        using(var f=File.OpenWrite(path)) f.SetLength(f.Length-1);
+        try { Recording.Load(path,_=>{}).ToArray(); Check(false,"truncated"); } catch(InvalidDataException) { checks++; }
+        string file=Path.Combine(tmp,"settings.xml");
+        var cfg=new Settings { Ideal=Color.Tomato,History=0,Auto=true,Mode=Mode.KZ,GraphY=60,PathStyle=PathStyle.Dots };
+        cfg.Save(file); cfg.SyncX=90; cfg.Save(file);
+        var c=Settings.Load(file);
+        Check(c.Auto && c.History==4 && c.Ideal.ToArgb()==Color.Tomato.ToArgb() && c.SyncX==90 && c.Mode==Mode.KZ && c.GraphY==60 && c.PathStyle==PathStyle.Dots,"settings");
+        Console.WriteLine("PASS binary recording and settings round trip");
+    }
+    static void Visuals(string screenshots) {
+        var cfg=new Settings();
+        using var dash=new Dashboard(cfg);
+        dash.Map="bhop_test";
+        for(int i=1;i<200;i++) {
+            float yaw=(float)(Sin(i/6.0)*24);
+            var t=T(i,yaw,Cos((i-2)/6.0)>0?Left:Right,380+i*2,i%50==1);
+            t.X=i*3; t.Y=yaw*4; t.Vz=270-(i%50)*8; t.SideMove=450; t.FpsMax=300;
+            if(i%50==2) t.Keys|=Jump;
+            dash.Engine.Add(t);
+        }
+        var history=dash.Engine.History.Last(200);
+        Check(Coaching.Range(history,6)>0 && Coaching.Sensitivity(history)>0,"recommendation");
+        Check(Coaching.Tempo(dash.Engine.Switches.Last(8))>0,"tempo");
+        foreach(GraphStyle style in Enum.GetValues(typeof(GraphStyle))) {
+            cfg.Style=style;
+            using var b=new Bitmap(1280,720);
+            using(var g=Graphics.FromImage(b)) { g.Clear(Color.FromArgb(43,54,66)); dash.Render(g,b.Size); }
+            Check(b.GetPixel(640,600).ToArgb()!=Color.FromArgb(43,54,66).ToArgb(),"render "+style);
+            if(screenshots!=null && style==GraphStyle.Filled) b.Save(Path.Combine(screenshots,"hud.png"));
+        }
+        if(screenshots!=null) {
+            using var form=new MainForm();
+            form.StartPosition=System.Windows.Forms.FormStartPosition.Manual;
+            form.Location=new Point(-30000,-30000); form.ShowInTaskbar=false;
+            form.Show(); form.Update();
+            using var b=new Bitmap(form.Width,form.Height);
+            form.DrawToBitmap(b,new Rectangle(0,0,b.Width,b.Height));
+            b.Save(Path.Combine(screenshots,"launcher.png")); form.Close();
+        }
+        Console.WriteLine("PASS offscreen WinForms HUD, 4 graph styles");
+    }
+    static void Extra(string path) {
+        if(Directory.Exists(path)) { Check(Game.Compatible(path),"installed fingerprint"); Console.WriteLine("PASS installed x64 client"); return; }
+        if(path.EndsWith(".bin")) {
+            using var file=File.OpenRead(path);
+            var feed=new Feed(1234567); var batch=feed.Poll(file,out var reset);
+            var a=new Analyzer(); foreach(var t in batch) a.Add(t);
+            Check(reset && batch.Count==2 && a.Latest.Jumps==1 && a.Latest.Speed==500 && a.Latest.Delta==2 && a.Latest.State==Sync.Synced,"SRCDS");
+            Console.WriteLine("PASS SourcePawn fixture through feed on "+feed.Map);
+            return;
+        }
+        var engine=new Analyzer();
+        int n=0,jumps=0,switches=0;
+        foreach(var t in Shavit.Load(path,_=>{},100,800)) {
+            var s=engine.Add(t);
+            if(s==null) throw new Exception("Replay rejected");
+            if(s.Takeoff) jumps++;
+            if(s.Latency.HasValue) switches++;
+            n++;
+        }
+        Check(n>0 && switches>0 && jumps>0,"real telemetry");
+        Console.WriteLine($"PASS shavit {n} samples, {jumps} takeoffs, {switches} switches, {1/engine.Latest.Tick.Interval} Hz");
+    }
+    [STAThread]
+    static int Main(string[] args) {
+        try {
+            var tmp=Directory.CreateDirectory(Path.Combine("artifacts","tests",Guid.NewGuid().ToString("N"))).FullName;
+            Local.Root=tmp; Movement(); Transport(tmp); Persistence(tmp); Visuals(Environment.GetEnvironmentVariable("SAL_PREVIEW"));
+            foreach(var path in args) Extra(path);
+            Console.WriteLine("PASS "+checks+" checks"); return 0;
+        } catch(Exception ex) { Console.Error.WriteLine(ex); return 1; }
+    }
+}

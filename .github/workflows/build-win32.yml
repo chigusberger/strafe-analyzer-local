@@ -1,10 +1,11 @@
-name: Build Analyzer and Injector (Windows x64)
-
+name: Strafe Analyzer Local (Windows x64)
 on:
   push:
     branches: [develop]
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
   workflow_dispatch:
-
 permissions:
   contents: read
 
@@ -12,55 +13,23 @@ jobs:
   build:
     runs-on: windows-2022
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Locate MSBuild
-        uses: microsoft/setup-msbuild@v2
-
-      - name: Restore NuGet packages
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Verify SourcePawn build tools
         shell: pwsh
         run: |
-          msbuild "strafe analyzer.sln" /t:Restore /p:RestorePackagesConfig=true /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
-
-      - name: Build Analyzer DLL (Release x64)
+          $uri = 'https://sm.alliedmods.net/smdrop/1.12/sourcemod-1.12.0-git7265-windows.zip'
+          Invoke-WebRequest $uri -OutFile "$env:RUNNER_TEMP/sm.zip" -MaximumRetryCount 3
+          if ((Get-FileHash "$env:RUNNER_TEMP/sm.zip").Hash -ne '63DBF5DA2557C10B3986791FD29E5B95E9282777837769EF29378BB0E1FC7784') { throw 'Unexpected SourceMod archive' }
+          Expand-Archive "$env:RUNNER_TEMP/sm.zip" "$env:RUNNER_TEMP/sm"
+      - name: Release x64, offline tests, SourcePawn and PE checks
         shell: pwsh
-        run: |
-          msbuild "strafe analyzer.sln" /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
-
-      - name: Publish Injector (self-contained x64)
-        shell: pwsh
-        run: |
-          dotnet publish "Launcher/StrafeAnalyzer.Launcher.csproj" --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -o "publish/StrafeAnalyzerLocal"
-          $dllCandidates = @("x64/Release/strafe analyzer.dll", "Release/strafe analyzer.dll")
-          $dll = $dllCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-          if (-not $dll) { throw "x64 Analyzer DLL was not found after MSBuild." }
-          Copy-Item $dll "publish/StrafeAnalyzerLocal/strafe analyzer.dll"
-          $pdb = [System.IO.Path]::ChangeExtension($dll, ".pdb")
-          if (Test-Path $pdb) {
-            Copy-Item $pdb "publish/StrafeAnalyzerLocal/strafe analyzer.pdb"
-          }
-
-          function Assert-PeX64([string]$path) {
-            $bytes = [System.IO.File]::ReadAllBytes($path)
-            if ($bytes.Length -lt 256 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) {
-              throw "Invalid PE file: $path"
-            }
-            $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
-            if ($peOffset -lt 0 -or $peOffset + 6 -gt $bytes.Length -or
-                [BitConverter]::ToUInt32($bytes, $peOffset) -ne 0x00004550 -or
-                [BitConverter]::ToUInt16($bytes, $peOffset + 4) -ne 0x8664) {
-              throw "Expected an x64 PE binary (machine 0x8664): $path"
-            }
-          }
-
-          Assert-PeX64 "publish/StrafeAnalyzerLocal/StrafeAnalyzerInjector.exe"
-          Assert-PeX64 "publish/StrafeAnalyzerLocal/strafe analyzer.dll"
-
-      - name: Upload local package
-        uses: actions/upload-artifact@v4
+        run: ./build.ps1 -Scripting "$env:RUNNER_TEMP/sm/addons/sourcemod/scripting"
+      - uses: actions/upload-artifact@v4
         with:
           name: StrafeAnalyzerLocal-Windows-x64
-          path: publish/StrafeAnalyzerLocal/*
+          path: artifacts/StrafeAnalyzerLocal-Windows-x64.zip
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
